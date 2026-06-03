@@ -22,13 +22,12 @@ public partial class MainWindow : Window
         var workArea = SystemParameters.WorkArea;
         NativeMethods.GetCursorPos(out var cursor);
         var targetLeft = workArea.Right - Width - 18;
-        var startLeft = workArea.Right + 8;
-
-        BeginAnimation(LeftProperty, null);
         BeginAnimation(OpacityProperty, null);
-        Left = startLeft;
+        ShellTransform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
+        Left = targetLeft;
         Top = Math.Clamp(cursor.Y - Height / 2, workArea.Top + 14, workArea.Bottom - Height - 14);
         Opacity = 0;
+        ShellTransform.X = Width + 36;
 
         if (!IsVisible)
         {
@@ -40,12 +39,12 @@ public partial class MainWindow : Window
 
         Dispatcher.BeginInvoke(() =>
         {
-            var slide = new DoubleAnimation(targetLeft, TimeSpan.FromMilliseconds(430))
+            var slide = new DoubleAnimation(0, TimeSpan.FromMilliseconds(430))
             {
-                From = startLeft,
+                From = Width + 36,
                 EasingFunction = new QuarticEase { EasingMode = EasingMode.EaseOut }
             };
-            BeginAnimation(LeftProperty, slide);
+            ShellTransform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, slide);
 
             var fade = new DoubleAnimation(targetOpacity, TimeSpan.FromMilliseconds(220))
             {
