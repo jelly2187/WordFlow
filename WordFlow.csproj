@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>WordFlow</AssemblyName>
+    <RootNamespace>WordFlow</RootNamespace>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ApplicationIcon>Assets\WordFlowIcon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="Assets\WordFlowIcon.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\WordFlowIcon.transparent.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
