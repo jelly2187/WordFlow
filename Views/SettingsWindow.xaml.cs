@@ -37,19 +37,4 @@ public partial class SettingsWindow : Window
             DragMove();
         }
     }
-
-    private void AiNav_OnClick(object sender, RoutedEventArgs e)
-    {
-        AiSection.BringIntoView();
-    }
-
-    private void LanguageNav_OnClick(object sender, RoutedEventArgs e)
-    {
-        LanguageSection.BringIntoView();
-    }
-
-    private void WindowNav_OnClick(object sender, RoutedEventArgs e)
-    {
-        WindowSection.BringIntoView();
-    }
 }

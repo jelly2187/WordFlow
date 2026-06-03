@@ -14,127 +14,127 @@
         KeyDown="Window_OnKeyDown"
         MouseLeftButtonDown="Window_OnMouseLeftButtonDown">
   <Grid x:Name="SlideClip" ClipToBounds="True">
-  <Border x:Name="Shell"
-          CornerRadius="22"
-          Padding="1"
-          BorderBrush="#99FFFFFF"
-          BorderThickness="1">
-    <Border.RenderTransform>
-      <TranslateTransform x:Name="ShellTransform" />
-    </Border.RenderTransform>
-    <Border.Background>
-      <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#F8FFFFFF" Offset="0" />
-        <GradientStop Color="#EEF7FBFF" Offset="0.45" />
-        <GradientStop Color="#E0ECF8FF" Offset="1" />
-      </LinearGradientBrush>
-    </Border.Background>
-    <Border.Effect>
-      <DropShadowEffect Color="#1E293B" BlurRadius="34" ShadowDepth="12" Opacity="0.24" />
-    </Border.Effect>
+    <Border x:Name="Shell"
+            CornerRadius="22"
+            Padding="1"
+            BorderBrush="#99FFFFFF"
+            BorderThickness="1">
+      <Border.RenderTransform>
+        <TranslateTransform x:Name="ShellTransform" />
+      </Border.RenderTransform>
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+          <GradientStop Color="#F8FFFFFF" Offset="0" />
+          <GradientStop Color="#EEF7FBFF" Offset="0.45" />
+          <GradientStop Color="#E0ECF8FF" Offset="1" />
+        </LinearGradientBrush>
+      </Border.Background>
+      <Border.Effect>
+        <DropShadowEffect Color="#1E293B" BlurRadius="34" ShadowDepth="12" Opacity="0.24" />
+      </Border.Effect>
 
-    <Grid>
-      <Grid.Background>
-        <RadialGradientBrush Center="0.08,0.02" GradientOrigin="0.04,0.02" RadiusX="1.05" RadiusY="0.9">
-          <GradientStop Color="#55FFFFFF" Offset="0" />
-          <GradientStop Color="#1E60A5FA" Offset="0.55" />
-          <GradientStop Color="#1436D399" Offset="1" />
-        </RadialGradientBrush>
-      </Grid.Background>
+      <Grid>
+        <Grid.Background>
+          <RadialGradientBrush Center="0.08,0.02" GradientOrigin="0.04,0.02" RadiusX="1.05" RadiusY="0.9">
+            <GradientStop Color="#55FFFFFF" Offset="0" />
+            <GradientStop Color="#1E60A5FA" Offset="0.55" />
+            <GradientStop Color="#1436D399" Offset="1" />
+          </RadialGradientBrush>
+        </Grid.Background>
 
-      <Grid Margin="24">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="220" />
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="*" />
-          <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+        <Grid Margin="24">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="220" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
 
-        <DockPanel LastChildFill="True">
-          <Button Content="×"
-                  DockPanel.Dock="Right"
-                  Width="40"
-                  MinWidth="40"
-                  Background="#E8EEF6"
-                  Foreground="#344054"
-                  Command="{Binding CloseCommand}" />
-          <StackPanel Orientation="Horizontal">
-            <Image Source="../Assets/WordFlowIcon.transparent.png"
-                   Width="42"
-                   Height="42"
-                   Margin="0,0,12,0" />
-            <StackPanel>
-              <TextBlock Text="WordFlow"
-                         FontSize="23"
-                         FontWeight="SemiBold"
-                         Foreground="#101828" />
-              <TextBlock Text="{Binding StatusText}"
-                         Margin="0,4,0,0"
-                         FontSize="13"
-                         Foreground="#667085"
-                         TextWrapping="Wrap" />
+          <DockPanel LastChildFill="True">
+            <Button Content="×"
+                    DockPanel.Dock="Right"
+                    Width="40"
+                    MinWidth="40"
+                    Background="#E8EEF6"
+                    Foreground="#344054"
+                    Command="{Binding CloseCommand}" />
+            <StackPanel Orientation="Horizontal">
+              <Image Source="../Assets/WordFlowIcon.transparent.png"
+                     Width="42"
+                     Height="42"
+                     Margin="0,0,12,0" />
+              <StackPanel>
+                <TextBlock Text="WordFlow"
+                           FontSize="23"
+                           FontWeight="SemiBold"
+                           Foreground="#101828" />
+                <TextBlock Text="{Binding StatusText}"
+                           Margin="0,4,0,0"
+                           FontSize="13"
+                           Foreground="#667085"
+                           TextWrapping="Wrap" />
+              </StackPanel>
             </StackPanel>
-          </StackPanel>
-        </DockPanel>
+          </DockPanel>
 
-        <Border Grid.Row="1"
-                Margin="0,22,0,16"
-                CornerRadius="14"
-                BorderBrush="#CCFFFFFF"
-                BorderThickness="1"
-                Background="#E8FFFFFF">
-          <TextBox AcceptsReturn="True"
-                   BorderThickness="0"
-                   Background="Transparent"
-                   FontSize="15"
-                   TextWrapping="Wrap"
-                   VerticalScrollBarVisibility="Auto"
-                   Text="{Binding SourceText, UpdateSourceTrigger=PropertyChanged}" />
-        </Border>
-
-        <UniformGrid Grid.Row="2" Columns="4">
-          <Button Content="翻译" Margin="0,0,8,0" Command="{Binding TranslateCommand}" />
-          <Button Content="解释" Margin="4,0,8,0" Background="#0F766E" Command="{Binding ExplainCommand}" />
-          <Button Content="润色" Margin="4,0,8,0" Background="#7C3AED" Command="{Binding PolishCommand}" />
-          <Button Content="复制" Margin="4,0,0,0" Background="#334155" Command="{Binding CopyCommand}" />
-        </UniformGrid>
-
-        <Border Grid.Row="3"
-                Margin="0,18,0,16"
-                CornerRadius="14"
-                BorderBrush="#CCFFFFFF"
-                BorderThickness="1"
-                Background="#E8FFFFFF">
-          <Grid>
+          <Border Grid.Row="1"
+                  Margin="0,22,0,16"
+                  CornerRadius="14"
+                  BorderBrush="#CCFFFFFF"
+                  BorderThickness="1"
+                  Background="#E8FFFFFF">
             <TextBox AcceptsReturn="True"
-                     IsReadOnly="True"
                      BorderThickness="0"
                      Background="Transparent"
                      FontSize="15"
                      TextWrapping="Wrap"
                      VerticalScrollBarVisibility="Auto"
-                     Text="{Binding ResultText}" />
-            <Border Background="#DFFFFFFF"
-                    CornerRadius="14"
-                    Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}">
-              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                <ProgressBar IsIndeterminate="True" Width="220" Height="6" />
-                <TextBlock Text="正在处理..."
-                           Margin="0,12,0,0"
-                           HorizontalAlignment="Center"
-                           Foreground="#344054" />
-              </StackPanel>
-            </Border>
-          </Grid>
-        </Border>
+                     Text="{Binding SourceText, UpdateSourceTrigger=PropertyChanged}" />
+          </Border>
 
-        <TextBlock Grid.Row="4"
-                   Text="按 Esc 或点击右上角关闭。只复制结果，不会自动粘贴或替换原应用文本。"
-                   FontSize="12"
-                   Foreground="#667085" />
+          <UniformGrid Grid.Row="2" Columns="4">
+            <Button Content="翻译" Margin="0,0,8,0" Command="{Binding TranslateCommand}" />
+            <Button Content="解释" Margin="4,0,8,0" Background="#0F766E" Command="{Binding ExplainCommand}" />
+            <Button Content="润色" Margin="4,0,8,0" Background="#7C3AED" Command="{Binding PolishCommand}" />
+            <Button Content="复制" Margin="4,0,0,0" Background="#334155" Command="{Binding CopyCommand}" />
+          </UniformGrid>
+
+          <Border Grid.Row="3"
+                  Margin="0,18,0,16"
+                  CornerRadius="14"
+                  BorderBrush="#CCFFFFFF"
+                  BorderThickness="1"
+                  Background="#E8FFFFFF">
+            <Grid>
+              <TextBox AcceptsReturn="True"
+                       IsReadOnly="True"
+                       BorderThickness="0"
+                       Background="Transparent"
+                       FontSize="15"
+                       TextWrapping="Wrap"
+                       VerticalScrollBarVisibility="Auto"
+                       Text="{Binding ResultText}" />
+              <Border Background="#DFFFFFFF"
+                      CornerRadius="14"
+                      Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <ProgressBar IsIndeterminate="True" Width="220" Height="6" />
+                  <TextBlock Text="正在处理..."
+                             Margin="0,12,0,0"
+                             HorizontalAlignment="Center"
+                             Foreground="#344054" />
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Border>
+
+          <TextBlock Grid.Row="4"
+                     Text="按 Esc 或点击右上角关闭。只复制结果，不会自动粘贴或替换原应用文本。"
+                     FontSize="12"
+                     Foreground="#667085" />
+        </Grid>
       </Grid>
-    </Grid>
-  </Border>
+    </Border>
   </Grid>
 </Window>

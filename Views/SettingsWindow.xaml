@@ -65,212 +65,131 @@
           </StackPanel>
         </DockPanel>
 
-        <Grid Grid.Row="1" Margin="0,24,0,20">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="132" />
-            <ColumnDefinition Width="18" />
-            <ColumnDefinition />
-          </Grid.ColumnDefinitions>
+        <ScrollViewer Grid.Row="1"
+                      Margin="0,24,0,20"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <Border CornerRadius="20"
+                    Padding="22"
+                    Background="#DFFFFFFF"
+                    BorderBrush="#DCE6F1"
+                    BorderThickness="1">
+              <Grid>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="16" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="14" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-          <Border CornerRadius="18"
-                  Padding="12"
-                  Background="#CFFFFFFF"
-                  BorderBrush="#DCE6F1"
-                  BorderThickness="1">
-            <StackPanel>
-              <TextBlock Text="WordFlow"
-                         FontSize="16"
-                         FontWeight="SemiBold"
-                         Foreground="#101828"
-                         Margin="4,4,0,2" />
-              <TextBlock Text="偏好设置"
-                         FontSize="12"
-                         Foreground="#667085"
-                         Margin="4,0,0,18" />
+                <StackPanel>
+                  <TextBlock Text="AI 服务" FontSize="18" FontWeight="SemiBold" Foreground="#101828" />
+                  <TextBlock Text="服务决定 Base URL，模型在同一服务内切换。"
+                             Margin="0,4,0,0"
+                             FontSize="13"
+                             Foreground="#667085" />
+                </StackPanel>
 
-              <Button Content="AI 服务"
-                      MinWidth="0"
-                      HorizontalContentAlignment="Left"
-                      Background="#EFFFFFFF"
-                      Foreground="#2563EB"
-                      Click="AiNav_OnClick"
-                      Margin="0,0,0,8" />
-              <Button Content="语言"
-                      MinWidth="0"
-                      HorizontalContentAlignment="Left"
-                      Background="#99FFFFFF"
-                      Foreground="#475467"
-                      Click="LanguageNav_OnClick"
-                      Margin="0,0,0,8" />
-              <Button Content="窗口"
-                      MinWidth="0"
-                      HorizontalContentAlignment="Left"
-                      Background="#99FFFFFF"
-                      Foreground="#475467"
-                      Click="WindowNav_OnClick" />
-            </StackPanel>
-          </Border>
+                <Grid Grid.Row="2">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock Text="服务" Foreground="#475467" FontSize="13" />
+                    <ComboBox ItemsSource="{Binding Presets}"
+                              SelectedItem="{Binding SelectedProvider}"
+                              DisplayMemberPath="DisplayName"
+                              Margin="0,6,0,0" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Text="模型" Foreground="#475467" FontSize="13" />
+                    <ComboBox ItemsSource="{Binding ModelOptions}"
+                              Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}"
+                              IsEditable="True"
+                              Margin="0,6,0,0" />
+                  </StackPanel>
+                </Grid>
 
-          <ScrollViewer x:Name="SettingsScroll"
-                        Grid.Column="2"
-                        VerticalScrollBarVisibility="Auto"
-                        HorizontalScrollBarVisibility="Disabled">
-            <StackPanel>
-              <Border x:Name="AiSection"
+                <Grid Grid.Row="4">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="240" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock Text="Base URL" Foreground="#475467" FontSize="13" />
+                    <TextBox Text="{Binding BaseUrl, UpdateSourceTrigger=PropertyChanged}"
+                             Margin="0,6,0,0" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Text="API Key" Foreground="#475467" FontSize="13" />
+                    <PasswordBox x:Name="ApiKeyBox"
+                                 Margin="0,6,0,0"
+                                 PasswordChanged="ApiKeyBox_OnPasswordChanged" />
+                  </StackPanel>
+                </Grid>
+              </Grid>
+            </Border>
+
+            <Grid Margin="0,16,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition />
+              </Grid.ColumnDefinitions>
+
+              <Border CornerRadius="20"
+                      Padding="22"
+                      Background="#DFFFFFFF"
+                      BorderBrush="#DCE6F1"
+                      BorderThickness="1">
+                <StackPanel>
+                  <TextBlock Text="语言" FontSize="18" FontWeight="SemiBold" Foreground="#101828" />
+                  <TextBlock Text="默认自动识别源语言。"
+                             Margin="0,4,0,16"
+                             FontSize="13"
+                             Foreground="#667085" />
+                  <TextBlock Text="源语言" Foreground="#475467" FontSize="13" />
+                  <TextBox Text="{Binding SourceLanguage, UpdateSourceTrigger=PropertyChanged}"
+                           Margin="0,6,0,14" />
+                  <TextBlock Text="目标语言" Foreground="#475467" FontSize="13" />
+                  <TextBox Text="{Binding TargetLanguage, UpdateSourceTrigger=PropertyChanged}"
+                           Margin="0,6,0,0" />
+                </StackPanel>
+              </Border>
+
+              <Border Grid.Column="2"
                       CornerRadius="20"
                       Padding="22"
                       Background="#DFFFFFFF"
                       BorderBrush="#DCE6F1"
                       BorderThickness="1">
-                <Grid>
-                  <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="16" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="14" />
-                    <RowDefinition Height="Auto" />
-                  </Grid.RowDefinitions>
-
-                  <StackPanel>
-                    <TextBlock Text="AI 服务" FontSize="18" FontWeight="SemiBold" Foreground="#101828" />
-                    <TextBlock Text="服务决定 Base URL，模型在同一服务内切换。"
-                               Margin="0,4,0,0"
-                               FontSize="13"
-                               Foreground="#667085" />
-                  </StackPanel>
-
-                  <Grid Grid.Row="2">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition />
-                      <ColumnDefinition Width="14" />
-                      <ColumnDefinition />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                      <TextBlock Text="服务" Foreground="#475467" FontSize="13" />
-                      <ComboBox ItemsSource="{Binding Presets}"
-                                SelectedItem="{Binding SelectedProvider}"
-                                DisplayMemberPath="DisplayName"
-                                Margin="0,6,0,0" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2">
-                      <TextBlock Text="模型" Foreground="#475467" FontSize="13" />
-                      <ComboBox ItemsSource="{Binding ModelOptions}"
-                                Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}"
-                                IsEditable="True"
-                                Margin="0,6,0,0" />
-                    </StackPanel>
-                  </Grid>
-
-                  <Grid Grid.Row="4">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition />
-                      <ColumnDefinition Width="14" />
-                      <ColumnDefinition Width="210" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                      <TextBlock Text="Base URL" Foreground="#475467" FontSize="13" />
-                      <TextBox Text="{Binding BaseUrl, UpdateSourceTrigger=PropertyChanged}"
-                               Margin="0,6,0,0" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2">
-                      <TextBlock Text="API Key" Foreground="#475467" FontSize="13" />
-                      <PasswordBox x:Name="ApiKeyBox"
-                                   Margin="0,6,0,0"
-                                   PasswordChanged="ApiKeyBox_OnPasswordChanged" />
-                    </StackPanel>
-                  </Grid>
-                </Grid>
+                <StackPanel>
+                  <TextBlock Text="窗口" FontSize="18" FontWeight="SemiBold" Foreground="#101828" />
+                  <TextBlock Text="双击 Ctrl+C 始终可触发。"
+                             Margin="0,4,0,16"
+                             FontSize="13"
+                             Foreground="#667085" />
+                  <TextBlock Text="全局热键" Foreground="#475467" FontSize="13" />
+                  <TextBox Text="{Binding Hotkey, UpdateSourceTrigger=PropertyChanged}"
+                           Margin="0,6,0,14" />
+                  <TextBlock Text="窗口透明度" Foreground="#475467" FontSize="13" />
+                  <Slider Minimum="0.55"
+                          Maximum="1"
+                          IsSnapToTickEnabled="False"
+                          IsMoveToPointEnabled="True"
+                          Value="{Binding WindowOpacity, UpdateSourceTrigger=PropertyChanged}"
+                          Margin="0,8,0,14" />
+                  <CheckBox Content="开机启动" IsChecked="{Binding StartWithWindows}" />
+                </StackPanel>
               </Border>
-
-              <Border x:Name="LanguageSection"
-                      CornerRadius="20"
-                      Padding="22"
-                      Margin="0,16,0,0"
-                      Background="#DFFFFFFF"
-                      BorderBrush="#DCE6F1"
-                      BorderThickness="1">
-                <Grid>
-                  <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="16" />
-                    <RowDefinition Height="Auto" />
-                  </Grid.RowDefinitions>
-                  <StackPanel>
-                    <TextBlock Text="语言" FontSize="18" FontWeight="SemiBold" Foreground="#101828" />
-                    <TextBlock Text="默认自动识别源语言。"
-                               Margin="0,4,0,0"
-                               FontSize="13"
-                               Foreground="#667085" />
-                  </StackPanel>
-                  <Grid Grid.Row="2">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition />
-                      <ColumnDefinition Width="14" />
-                      <ColumnDefinition />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                      <TextBlock Text="源语言" Foreground="#475467" FontSize="13" />
-                      <TextBox Text="{Binding SourceLanguage, UpdateSourceTrigger=PropertyChanged}"
-                               Margin="0,6,0,0" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2">
-                      <TextBlock Text="目标语言" Foreground="#475467" FontSize="13" />
-                      <TextBox Text="{Binding TargetLanguage, UpdateSourceTrigger=PropertyChanged}"
-                               Margin="0,6,0,0" />
-                    </StackPanel>
-                  </Grid>
-                </Grid>
-              </Border>
-
-              <Border x:Name="WindowSection"
-                      CornerRadius="20"
-                      Padding="22"
-                      Margin="0,16,0,0"
-                      Background="#DFFFFFFF"
-                      BorderBrush="#DCE6F1"
-                      BorderThickness="1">
-                <Grid>
-                  <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="16" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="14" />
-                    <RowDefinition Height="Auto" />
-                  </Grid.RowDefinitions>
-                  <StackPanel>
-                    <TextBlock Text="窗口" FontSize="18" FontWeight="SemiBold" Foreground="#101828" />
-                    <TextBlock Text="双击 Ctrl+C 始终可触发。"
-                               Margin="0,4,0,0"
-                               FontSize="13"
-                               Foreground="#667085" />
-                  </StackPanel>
-                  <Grid Grid.Row="2">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="260" />
-                      <ColumnDefinition Width="14" />
-                      <ColumnDefinition />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                      <TextBlock Text="全局热键" Foreground="#475467" FontSize="13" />
-                      <TextBox Text="{Binding Hotkey, UpdateSourceTrigger=PropertyChanged}"
-                               Margin="0,6,0,0" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2">
-                      <TextBlock Text="窗口透明度" Foreground="#475467" FontSize="13" />
-                      <Slider Minimum="0.55"
-                              Maximum="1"
-                              IsSnapToTickEnabled="False"
-                              IsMoveToPointEnabled="True"
-                              Value="{Binding WindowOpacity, UpdateSourceTrigger=PropertyChanged}"
-                              Margin="0,8,0,0" />
-                    </StackPanel>
-                  </Grid>
-                  <CheckBox Grid.Row="4" Content="开机启动" IsChecked="{Binding StartWithWindows}" />
-                </Grid>
-              </Border>
-            </StackPanel>
-          </ScrollViewer>
-        </Grid>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
 
         <DockPanel Grid.Row="2">
           <TextBlock Text="{Binding StatusText}"

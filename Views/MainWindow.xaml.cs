@@ -26,7 +26,9 @@ public partial class MainWindow : Window
         ShellTransform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
         Left = targetLeft;
         Top = Math.Clamp(cursor.Y - Height / 2, workArea.Top + 14, workArea.Bottom - Height - 14);
-        Opacity = 0;
+        Opacity = targetOpacity;
+        Shell.Opacity = 0;
+        Shell.Visibility = Visibility.Hidden;
         ShellTransform.X = Width + 36;
 
         if (!IsVisible)
@@ -39,6 +41,7 @@ public partial class MainWindow : Window
 
         Dispatcher.BeginInvoke(() =>
         {
+            Shell.Visibility = Visibility.Visible;
             var slide = new DoubleAnimation(0, TimeSpan.FromMilliseconds(430))
             {
                 From = Width + 36,
@@ -46,12 +49,12 @@ public partial class MainWindow : Window
             };
             ShellTransform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, slide);
 
-            var fade = new DoubleAnimation(targetOpacity, TimeSpan.FromMilliseconds(220))
+            var fade = new DoubleAnimation(1, TimeSpan.FromMilliseconds(180))
             {
                 From = 0,
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             };
-            BeginAnimation(OpacityProperty, fade);
+            Shell.BeginAnimation(OpacityProperty, fade);
         }, DispatcherPriority.Render);
     }
 
