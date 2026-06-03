@@ -12,10 +12,29 @@ public partial class MainWindow : Window
     private const double PanelWidth = 500;
     private const double PanelHeight = 640;
     private const double RightMargin = 18;
+    private const double HostWidthHidden = 1;
 
     public MainWindow()
     {
         InitializeComponent();
+    }
+
+    public void PrepareHiddenHost()
+    {
+        var workArea = SystemParameters.WorkArea;
+        BeginAnimation(LeftProperty, null);
+        BeginAnimation(WidthProperty, null);
+        BeginAnimation(OpacityProperty, null);
+        Width = HostWidthHidden;
+        Height = PanelHeight;
+        Left = workArea.Right - RightMargin - HostWidthHidden;
+        Top = workArea.Top + 14;
+        Opacity = 0;
+
+        if (!IsVisible)
+        {
+            Show();
+        }
     }
 
     public void ShowNearRightEdge()
@@ -25,33 +44,35 @@ public partial class MainWindow : Window
 
         var workArea = SystemParameters.WorkArea;
         NativeMethods.GetCursorPos(out var cursor);
+        var startLeft = workArea.Right - RightMargin - HostWidthHidden;
+        var targetLeft = workArea.Right - RightMargin - PanelWidth;
+        var targetTop = Math.Clamp(cursor.Y - PanelHeight / 2, workArea.Top + 14, workArea.Bottom - PanelHeight - 14);
 
+        BeginAnimation(LeftProperty, null);
+        BeginAnimation(WidthProperty, null);
         BeginAnimation(OpacityProperty, null);
-        RevealClip.BeginAnimation(System.Windows.Media.RectangleGeometry.RectProperty, null);
 
-        Width = PanelWidth;
+        Width = HostWidthHidden;
         Height = PanelHeight;
-        Left = workArea.Right - RightMargin - PanelWidth;
-        Top = Math.Clamp(cursor.Y - PanelHeight / 2, workArea.Top + 14, workArea.Bottom - PanelHeight - 14);
+        Left = startLeft;
+        Top = targetTop;
         Opacity = 0;
-        RevealClip.Rect = new Rect(PanelWidth - 1, 0, 1, PanelHeight);
         UpdateLayout();
-
-        if (!IsVisible)
-        {
-            Show();
-        }
 
         Dispatcher.BeginInvoke(() =>
         {
-            RevealClip.BeginAnimation(
-                System.Windows.Media.RectangleGeometry.RectProperty,
-                new RectAnimation(new Rect(0, 0, PanelWidth, PanelHeight), TimeSpan.FromMilliseconds(430))
-                {
-                    From = new Rect(PanelWidth - 1, 0, 1, PanelHeight),
-                    EasingFunction = new QuarticEase { EasingMode = EasingMode.EaseOut }
-                });
-            BeginAnimation(OpacityProperty, new DoubleAnimation(targetOpacity, TimeSpan.FromMilliseconds(100))
+            var ease = new QuarticEase { EasingMode = EasingMode.EaseOut };
+            BeginAnimation(LeftProperty, new DoubleAnimation(targetLeft, TimeSpan.FromMilliseconds(360))
+            {
+                From = startLeft,
+                EasingFunction = ease
+            });
+            BeginAnimation(WidthProperty, new DoubleAnimation(PanelWidth, TimeSpan.FromMilliseconds(360))
+            {
+                From = HostWidthHidden,
+                EasingFunction = ease
+            });
+            BeginAnimation(OpacityProperty, new DoubleAnimation(targetOpacity, TimeSpan.FromMilliseconds(90))
             {
                 From = 0,
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
@@ -62,12 +83,12 @@ public partial class MainWindow : Window
                 Activate();
                 Focus();
             }, DispatcherPriority.Background);
-        }, DispatcherPriority.ApplicationIdle);
+        }, DispatcherPriority.Render);
     }
 
     private void Window_OnMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
+        if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed && Width >= PanelWidth - 1)
         {
             DragMove();
         }
@@ -88,10 +109,12 @@ public partial class MainWindow : Window
 
     private void HidePopup()
     {
+        var workArea = SystemParameters.WorkArea;
+        BeginAnimation(LeftProperty, null);
+        BeginAnimation(WidthProperty, null);
         BeginAnimation(OpacityProperty, null);
-        RevealClip.BeginAnimation(System.Windows.Media.RectangleGeometry.RectProperty, null);
+        Width = HostWidthHidden;
+        Left = workArea.Right - RightMargin - HostWidthHidden;
         Opacity = 0;
-        RevealClip.Rect = new Rect(PanelWidth - 1, 0, 1, PanelHeight);
-        Hide();
     }
 }
