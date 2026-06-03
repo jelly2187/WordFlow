@@ -12,7 +12,6 @@ public partial class MainWindow : Window
     private const double PanelWidth = 500;
     private const double PanelHeight = 640;
     private const double RightMargin = 18;
-    private const double StartWidth = 1;
 
     public MainWindow()
     {
@@ -27,19 +26,15 @@ public partial class MainWindow : Window
         var workArea = SystemParameters.WorkArea;
         NativeMethods.GetCursorPos(out var cursor);
 
-        var startLeft = workArea.Right - RightMargin - StartWidth;
-        var targetLeft = workArea.Right - RightMargin - PanelWidth;
-        var targetTop = Math.Clamp(cursor.Y - PanelHeight / 2, workArea.Top + 14, workArea.Bottom - PanelHeight - 14);
-
-        BeginAnimation(LeftProperty, null);
-        BeginAnimation(WidthProperty, null);
         BeginAnimation(OpacityProperty, null);
+        RevealClip.BeginAnimation(System.Windows.Media.RectangleGeometry.RectProperty, null);
 
-        Width = StartWidth;
+        Width = PanelWidth;
         Height = PanelHeight;
-        Left = startLeft;
-        Top = targetTop;
+        Left = workArea.Right - RightMargin - PanelWidth;
+        Top = Math.Clamp(cursor.Y - PanelHeight / 2, workArea.Top + 14, workArea.Bottom - PanelHeight - 14);
         Opacity = 0;
+        RevealClip.Rect = new Rect(PanelWidth - 1, 0, 1, PanelHeight);
         UpdateLayout();
 
         if (!IsVisible)
@@ -49,18 +44,14 @@ public partial class MainWindow : Window
 
         Dispatcher.BeginInvoke(() =>
         {
-            var ease = new QuarticEase { EasingMode = EasingMode.EaseOut };
-            BeginAnimation(LeftProperty, new DoubleAnimation(targetLeft, TimeSpan.FromMilliseconds(430))
-            {
-                From = startLeft,
-                EasingFunction = ease
-            });
-            BeginAnimation(WidthProperty, new DoubleAnimation(PanelWidth, TimeSpan.FromMilliseconds(430))
-            {
-                From = StartWidth,
-                EasingFunction = ease
-            });
-            BeginAnimation(OpacityProperty, new DoubleAnimation(targetOpacity, TimeSpan.FromMilliseconds(120))
+            RevealClip.BeginAnimation(
+                System.Windows.Media.RectangleGeometry.RectProperty,
+                new RectAnimation(new Rect(0, 0, PanelWidth, PanelHeight), TimeSpan.FromMilliseconds(430))
+                {
+                    From = new Rect(PanelWidth - 1, 0, 1, PanelHeight),
+                    EasingFunction = new QuarticEase { EasingMode = EasingMode.EaseOut }
+                });
+            BeginAnimation(OpacityProperty, new DoubleAnimation(targetOpacity, TimeSpan.FromMilliseconds(100))
             {
                 From = 0,
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
@@ -76,7 +67,7 @@ public partial class MainWindow : Window
 
     private void Window_OnMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed && Width >= PanelWidth - 1)
+        if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
         {
             DragMove();
         }
@@ -97,11 +88,10 @@ public partial class MainWindow : Window
 
     private void HidePopup()
     {
-        BeginAnimation(LeftProperty, null);
-        BeginAnimation(WidthProperty, null);
         BeginAnimation(OpacityProperty, null);
+        RevealClip.BeginAnimation(System.Windows.Media.RectangleGeometry.RectProperty, null);
         Opacity = 0;
-        Width = StartWidth;
+        RevealClip.Rect = new Rect(PanelWidth - 1, 0, 1, PanelHeight);
         Hide();
     }
 }
