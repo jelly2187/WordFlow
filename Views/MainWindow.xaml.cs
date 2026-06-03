@@ -9,6 +9,11 @@ namespace WordFlow.Views;
 
 public partial class MainWindow : Window
 {
+    private const double PanelWidth = 500;
+    private const double PanelHeight = 640;
+    private const double RightMargin = 18;
+    private const double StartWidth = 1;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -21,18 +26,20 @@ public partial class MainWindow : Window
 
         var workArea = SystemParameters.WorkArea;
         NativeMethods.GetCursorPos(out var cursor);
-        var targetLeft = workArea.Right - Width - 18;
 
+        var startLeft = workArea.Right - RightMargin - StartWidth;
+        var targetLeft = workArea.Right - RightMargin - PanelWidth;
+        var targetTop = Math.Clamp(cursor.Y - PanelHeight / 2, workArea.Top + 14, workArea.Bottom - PanelHeight - 14);
+
+        BeginAnimation(LeftProperty, null);
+        BeginAnimation(WidthProperty, null);
         BeginAnimation(OpacityProperty, null);
-        Shell.BeginAnimation(OpacityProperty, null);
-        ShellTransform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
 
-        Left = targetLeft;
-        Top = Math.Clamp(cursor.Y - Height / 2, workArea.Top + 14, workArea.Bottom - Height - 14);
-        Opacity = targetOpacity;
-        Shell.Opacity = 0;
-        Shell.Visibility = Visibility.Hidden;
-        ShellTransform.X = Width + 36;
+        Width = StartWidth;
+        Height = PanelHeight;
+        Left = startLeft;
+        Top = targetTop;
+        Opacity = 0;
         UpdateLayout();
 
         if (!IsVisible)
@@ -42,24 +49,22 @@ public partial class MainWindow : Window
 
         Dispatcher.BeginInvoke(() =>
         {
-            Shell.Visibility = Visibility.Visible;
-            Shell.UpdateLayout();
-
-            ShellTransform.BeginAnimation(
-                System.Windows.Media.TranslateTransform.XProperty,
-                new DoubleAnimation(0, TimeSpan.FromMilliseconds(430))
-                {
-                    From = Width + 36,
-                    EasingFunction = new QuarticEase { EasingMode = EasingMode.EaseOut }
-                });
-
-            Shell.BeginAnimation(
-                OpacityProperty,
-                new DoubleAnimation(1, TimeSpan.FromMilliseconds(180))
-                {
-                    From = 0,
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                });
+            var ease = new QuarticEase { EasingMode = EasingMode.EaseOut };
+            BeginAnimation(LeftProperty, new DoubleAnimation(targetLeft, TimeSpan.FromMilliseconds(430))
+            {
+                From = startLeft,
+                EasingFunction = ease
+            });
+            BeginAnimation(WidthProperty, new DoubleAnimation(PanelWidth, TimeSpan.FromMilliseconds(430))
+            {
+                From = StartWidth,
+                EasingFunction = ease
+            });
+            BeginAnimation(OpacityProperty, new DoubleAnimation(targetOpacity, TimeSpan.FromMilliseconds(120))
+            {
+                From = 0,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
 
             Dispatcher.BeginInvoke(() =>
             {
@@ -71,7 +76,7 @@ public partial class MainWindow : Window
 
     private void Window_OnMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
+        if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed && Width >= PanelWidth - 1)
         {
             DragMove();
         }
@@ -92,12 +97,11 @@ public partial class MainWindow : Window
 
     private void HidePopup()
     {
+        BeginAnimation(LeftProperty, null);
+        BeginAnimation(WidthProperty, null);
         BeginAnimation(OpacityProperty, null);
-        Shell.BeginAnimation(OpacityProperty, null);
-        ShellTransform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
-        Shell.Visibility = Visibility.Hidden;
-        Shell.Opacity = 0;
         Opacity = 0;
+        Width = StartWidth;
         Hide();
     }
 }
