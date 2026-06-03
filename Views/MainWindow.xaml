@@ -18,27 +18,24 @@
           Padding="1"
           BorderBrush="#99FFFFFF"
           BorderThickness="1">
-    <Border.RenderTransform>
-      <TranslateTransform x:Name="ShellTransform" />
-    </Border.RenderTransform>
     <Border.Background>
       <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#F7FFFFFF" Offset="0" />
-        <GradientStop Color="#E7F3FAFF" Offset="0.46" />
-        <GradientStop Color="#DCEAF7FF" Offset="1" />
+        <GradientStop Color="#F8FFFFFF" Offset="0" />
+        <GradientStop Color="#EEF7FBFF" Offset="0.45" />
+        <GradientStop Color="#E0ECF8FF" Offset="1" />
       </LinearGradientBrush>
     </Border.Background>
     <Border.Effect>
-      <DropShadowEffect Color="#1E293B" BlurRadius="32" ShadowDepth="12" Opacity="0.22" />
+      <DropShadowEffect Color="#1E293B" BlurRadius="34" ShadowDepth="12" Opacity="0.24" />
     </Border.Effect>
 
     <Grid>
       <Grid.Background>
-        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-          <GradientStop Color="#22FFFFFF" Offset="0" />
-          <GradientStop Color="#142563EB" Offset="0.55" />
-          <GradientStop Color="#1836D399" Offset="1" />
-        </LinearGradientBrush>
+        <RadialGradientBrush Center="0.08,0.02" GradientOrigin="0.04,0.02" RadiusX="1.05" RadiusY="0.9">
+          <GradientStop Color="#55FFFFFF" Offset="0" />
+          <GradientStop Color="#1E60A5FA" Offset="0.55" />
+          <GradientStop Color="#1436D399" Offset="1" />
+        </RadialGradientBrush>
       </Grid.Background>
 
       <Grid Margin="24">
@@ -82,7 +79,7 @@
                 CornerRadius="14"
                 BorderBrush="#CCFFFFFF"
                 BorderThickness="1"
-                Background="#DFFFFFFF">
+                Background="#E8FFFFFF">
           <TextBox AcceptsReturn="True"
                    BorderThickness="0"
                    Background="Transparent"
@@ -104,7 +101,7 @@
                 CornerRadius="14"
                 BorderBrush="#CCFFFFFF"
                 BorderThickness="1"
-                Background="#DFFFFFFF">
+                Background="#E8FFFFFF">
           <Grid>
             <TextBox AcceptsReturn="True"
                      IsReadOnly="True"
