@@ -32,12 +32,6 @@ public partial class MainWindow : Window
         BeginAnimation(LeftProperty, null);
         BeginAnimation(OpacityProperty, null);
 
-        if (appSettings?.EnableAnimations == false)
-        {
-            Left = targetLeft;
-            return;
-        }
-
         var slide = new DoubleAnimation(targetLeft, TimeSpan.FromMilliseconds(420))
         {
             From = workArea.Right + 24,
@@ -58,6 +52,14 @@ public partial class MainWindow : Window
         if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
         {
             DragMove();
+        }
+    }
+
+    private void Window_OnDeactivated(object? sender, EventArgs e)
+    {
+        if (IsVisible)
+        {
+            Hide();
         }
     }
 }

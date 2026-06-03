@@ -8,22 +8,21 @@ public sealed class SettingsViewModel : ViewModelBase
 {
     public static IReadOnlyList<AiProviderPreset> ProviderPresets { get; } =
     [
-        new("openai", "OpenAI · GPT-4o mini", "https://api.openai.com/v1", "gpt-4o-mini"),
-        new("deepseek", "DeepSeek · v4 flash", "https://api.deepseek.com", "deepseek-v4-flash"),
-        new("deepseek-pro", "DeepSeek · v4 pro", "https://api.deepseek.com", "deepseek-v4-pro"),
-        new("qwen", "通义千问 · qwen-plus", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-plus"),
-        new("custom", "自定义 OpenAI 兼容接口", "", "")
+        new("openai", "OpenAI", "https://api.openai.com/v1", ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4.1"]),
+        new("deepseek", "DeepSeek", "https://api.deepseek.com", ["deepseek-v4-flash", "deepseek-v4-pro"]),
+        new("qwen", "通义千问", "https://dashscope.aliyuncs.com/compatible-mode/v1", ["qwen-plus", "qwen-turbo", "qwen-max"]),
+        new("custom", "自定义 OpenAI 兼容接口", "", [])
     ];
 
     private readonly AppServices _services;
     private AiProviderPreset _selectedProvider;
+    private IReadOnlyList<string> _modelOptions;
     private string _baseUrl;
     private string _model;
     private string _apiKey;
     private string _sourceLanguage;
     private string _targetLanguage;
     private string _hotkey;
-    private bool _enableAnimations;
     private double _windowOpacity;
     private bool _startWithWindows;
     private string _statusText = "";
@@ -34,13 +33,13 @@ public sealed class SettingsViewModel : ViewModelBase
         var settings = services.Settings.Current;
         _selectedProvider = ProviderPresets.FirstOrDefault(x => x.Id == settings.ProviderPresetId)
             ?? ProviderPresets.First();
+        _modelOptions = _selectedProvider.Models;
         _baseUrl = settings.BaseUrl;
         _model = settings.Model;
         _apiKey = services.Secrets.Unprotect(settings.ApiKeyProtected);
         _sourceLanguage = settings.SourceLanguage;
         _targetLanguage = settings.TargetLanguage;
         _hotkey = settings.Hotkey;
-        _enableAnimations = settings.EnableAnimations;
         _windowOpacity = settings.WindowOpacity;
         _startWithWindows = settings.StartWithWindows || services.Startup.IsEnabled();
         SaveCommand = new RelayCommand(Save);
@@ -53,12 +52,24 @@ public sealed class SettingsViewModel : ViewModelBase
         get => _selectedProvider;
         set
         {
-            if (SetProperty(ref _selectedProvider, value) && value.Id != "custom")
+            if (!SetProperty(ref _selectedProvider, value))
+            {
+                return;
+            }
+
+            ModelOptions = value.Models;
+            if (value.Id != "custom")
             {
                 BaseUrl = value.BaseUrl;
-                Model = value.Model;
+                Model = value.Models.FirstOrDefault() ?? "";
             }
         }
+    }
+
+    public IReadOnlyList<string> ModelOptions
+    {
+        get => _modelOptions;
+        set => SetProperty(ref _modelOptions, value);
     }
 
     public string BaseUrl { get => _baseUrl; set => SetProperty(ref _baseUrl, value); }
@@ -67,7 +78,6 @@ public sealed class SettingsViewModel : ViewModelBase
     public string SourceLanguage { get => _sourceLanguage; set => SetProperty(ref _sourceLanguage, value); }
     public string TargetLanguage { get => _targetLanguage; set => SetProperty(ref _targetLanguage, value); }
     public string Hotkey { get => _hotkey; set => SetProperty(ref _hotkey, value); }
-    public bool EnableAnimations { get => _enableAnimations; set => SetProperty(ref _enableAnimations, value); }
     public double WindowOpacity { get => _windowOpacity; set => SetProperty(ref _windowOpacity, value); }
     public bool StartWithWindows { get => _startWithWindows; set => SetProperty(ref _startWithWindows, value); }
     public string StatusText { get => _statusText; set => SetProperty(ref _statusText, value); }
@@ -83,7 +93,7 @@ public sealed class SettingsViewModel : ViewModelBase
         settings.SourceLanguage = string.IsNullOrWhiteSpace(SourceLanguage) ? "auto" : SourceLanguage.Trim();
         settings.TargetLanguage = string.IsNullOrWhiteSpace(TargetLanguage) ? "中文" : TargetLanguage.Trim();
         settings.Hotkey = string.IsNullOrWhiteSpace(Hotkey) ? "Ctrl+Alt+W" : Hotkey.Trim();
-        settings.EnableAnimations = EnableAnimations;
+        settings.EnableAnimations = true;
         settings.WindowOpacity = Math.Clamp(WindowOpacity, 0.55, 1);
         settings.StartWithWindows = StartWithWindows;
         _services.Settings.Save(settings);

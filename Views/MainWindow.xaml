@@ -11,6 +11,7 @@
         AllowsTransparency="True"
         Background="Transparent"
         Icon="../Assets/WordFlowIcon.ico"
+        Deactivated="Window_OnDeactivated"
         MouseLeftButtonDown="Window_OnMouseLeftButtonDown">
   <Border x:Name="Shell"
           CornerRadius="18"
