@@ -6,3 +6,6 @@ obj/
 .localappdata/
 .vs/
 *.user
+tools/
+gh_*.msi
+gh_*.zip
