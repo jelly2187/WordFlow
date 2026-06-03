@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media.Animation;
 using WordFlow.Services;
 using WordFlow.ViewModels;
@@ -15,33 +16,37 @@ public partial class MainWindow : Window
     public void ShowNearRightEdge()
     {
         var appSettings = (DataContext as MainViewModel)?.Services.Settings.Current;
-        Opacity = appSettings?.WindowOpacity ?? 0.96;
+        var targetOpacity = appSettings?.WindowOpacity ?? 0.96;
 
         var workArea = SystemParameters.WorkArea;
         NativeMethods.GetCursorPos(out var cursor);
         var targetLeft = workArea.Right - Width - 18;
+        Left = targetLeft;
         Top = Math.Clamp(cursor.Y - Height / 2, workArea.Top + 14, workArea.Bottom - Height - 14);
+
+        BeginAnimation(OpacityProperty, null);
+        ShellTransform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
+        Opacity = 0;
+        ShellTransform.X = Width + 42;
 
         if (!IsVisible)
         {
-            Left = workArea.Right + 24;
             Show();
         }
 
         Activate();
-        BeginAnimation(LeftProperty, null);
-        BeginAnimation(OpacityProperty, null);
+        Focus();
 
-        var slide = new DoubleAnimation(targetLeft, TimeSpan.FromMilliseconds(420))
+        var slide = new DoubleAnimation(0, TimeSpan.FromMilliseconds(430))
         {
-            From = workArea.Right + 24,
+            From = Width + 42,
             EasingFunction = new QuarticEase { EasingMode = EasingMode.EaseOut }
         };
-        BeginAnimation(LeftProperty, slide);
+        ShellTransform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, slide);
 
-        var fade = new DoubleAnimation(appSettings?.WindowOpacity ?? 0.96, TimeSpan.FromMilliseconds(260))
+        var fade = new DoubleAnimation(targetOpacity, TimeSpan.FromMilliseconds(260))
         {
-            From = 0.72,
+            From = 0,
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
         BeginAnimation(OpacityProperty, fade);
@@ -55,9 +60,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Window_OnDeactivated(object? sender, EventArgs e)
+    private void Window_OnKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (IsVisible)
+        if (e.Key == Key.Escape)
         {
             Hide();
         }
