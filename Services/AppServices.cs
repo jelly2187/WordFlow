@@ -40,8 +40,7 @@ public sealed class AppServices : IDisposable
         _mainWindow = window;
         _mainViewModel = viewModel;
         System.Windows.Application.Current.MainWindow = window;
-        window.Show();
-        window.Hide();
+        new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
         Hotkeys.Register(window);
     }
 

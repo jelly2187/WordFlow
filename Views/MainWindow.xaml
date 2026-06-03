@@ -10,6 +10,8 @@
         Topmost="True"
         AllowsTransparency="True"
         Background="Transparent"
+        Opacity="0"
+        ShowActivated="False"
         Icon="../Assets/WordFlowIcon.ico"
         KeyDown="Window_OnKeyDown"
         MouseLeftButtonDown="Window_OnMouseLeftButtonDown">
@@ -18,7 +20,9 @@
             CornerRadius="22"
             Padding="1"
             BorderBrush="#99FFFFFF"
-            BorderThickness="1">
+            BorderThickness="1"
+            Opacity="0"
+            Visibility="Hidden">
       <Border.RenderTransform>
         <TranslateTransform x:Name="ShellTransform" />
       </Border.RenderTransform>
@@ -58,7 +62,7 @@
                     MinWidth="40"
                     Background="#E8EEF6"
                     Foreground="#344054"
-                    Command="{Binding CloseCommand}" />
+                    Click="CloseButton_OnClick" />
             <StackPanel Orientation="Horizontal">
               <Image Source="../Assets/WordFlowIcon.transparent.png"
                      Width="42"
