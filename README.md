@@ -1,4 +1,4 @@
-# WordFlow 1.0
+# WordFlow 1.0.1
 
 Windows 10/11 x64 托盘工具，用于翻译、解释和润色选中的文字。默认按一次 **Ctrl+Alt+W** 取词。普通复制完全交给原应用；WordFlow 不监控 Ctrl+C，不模拟复制，不自动粘贴或替换原文。
 
@@ -12,7 +12,8 @@ Windows 10/11 x64 托盘工具，用于翻译、解释和润色选中的文字�
 ## 取词与快捷键
 
 - 通过 Windows UI Automation 读取当前选区。部分网页、PDF、远程桌面、管理员窗口和自绘控件不公开选区。取不到时面板允许手动粘贴，可先复制再左键托盘图标打开。不会自动读取上次复制的文字。
-- 在「设置 → 取词快捷键」中点击输入框，直接按新组合。支持 Ctrl、Alt、Shift、Win 搭配字母、数字、空格或 F1 至 F11。保留常用编辑快捷键。若发生冲突，可试 Ctrl+Alt+J。暂停期间不占用热键，恢复时检查冲突。
+- 在「设置 → 取词快捷键」中点击输入框，直接按新组合。支持 Ctrl、Alt、Shift、Win 搭配字母、数字、空格或 F1 至 F11。保留常用编辑快捷键。暂停期间不占用热键。
+- 启动或恢复时若首选快捷键已被占用，依次尝试 `Ctrl+Alt+J`、`Ctrl+Alt+Shift+W`、`Ctrl+Alt+F9`。将鼠标悬停在托盘图标上可查看生效的组合。打开设置并保存可将备用键设为首选，否则下次启动会重试原组合。手动修改为已占用的组合时会提示冲突并保留当前可用的快捷键。
 - 面板在主屏工作区内滑入，跟随系统动画偏好。重复取词原地更新。输入上限为 12,000 个 UTF-16 代码单元。编辑原文、取新词或停止生成会取消旧请求，不保证已发送的请求不计费。
 - 设置内可选或输入源语言与目标语言、连续调节面板不透明度、切换登录启动。移动新版程序后，保持开机启动勾选并重新保存设置，即可更新启动路径。
 
@@ -40,5 +41,5 @@ dotnet run --project Tests/WordFlow.Tests.csproj -c Release -- --ui
 生成压缩单文件独立版（首次需联网下载微软运行时组件）：
 
 ```powershell
-dotnet publish WordFlow.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None --source https://api.nuget.org/v3/index.json -o artifacts/WordFlow-1.0.0-win-x64
+dotnet publish WordFlow.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None --source https://api.nuget.org/v3/index.json -o artifacts/WordFlow-1.0.1-win-x64
 ```

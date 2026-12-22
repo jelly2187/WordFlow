@@ -39,7 +39,9 @@ public sealed class SettingsViewModel : ViewModelBase
         _model = settings.Model ?? "";
         SourceLanguage = settings.SourceLanguage == "auto" ? "自动检测" : settings.SourceLanguage;
         TargetLanguage = settings.TargetLanguage;
-        _hotkey = settings.Hotkey;
+        _hotkey = services.ActiveShortcut ?? settings.Hotkey;
+        if (_hotkey != settings.Hotkey)
+            StatusText = $"{settings.Hotkey} 已被占用。保存设置可将 {_hotkey} 设为首选。";
         WindowOpacity = settings.WindowOpacity;
         StartWithWindows = services.Startup.ReadCommand() != null;
         SaveHistory = settings.SaveHistory;

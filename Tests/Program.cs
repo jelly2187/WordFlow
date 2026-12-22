@@ -17,8 +17,9 @@ static class Program
     [STAThread]
     static int Main()
     {
-        var app = new App();
-        app.InitializeComponent();
+        // Share the real window styles without starting the production tray app.
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Resources = new ResourceDictionary { Source = new Uri("pack://application:,,,/WordFlow;component/Theme.xaml") };
         var directory = Path.Combine(Path.GetTempPath(), "WordFlowTests-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -89,9 +90,28 @@ static class Program
         using var first = new HotkeyService(() => { });
         using var second = new HotkeyService(() => { });
         first.Attach(panel);
-        second.Attach(panel);
+        var blocker = new Window();
+        second.Attach(blocker);
         const string hotkey = "Ctrl+Alt+Shift+F11";
         Check(first.TrySet(hotkey) && !second.TrySet(hotkey) && first.TrySet(null) && second.TrySet(hotkey), "hotkey conflict and release");
+        Check(first.TryActivate(hotkey) && first.ActiveShortcut is not null && first.ActiveShortcut != hotkey, "automatic fallback to " + first.ActiveShortcut);
+        var fallback = first.ActiveShortcut;
+        Check(!first.TrySet(hotkey) && first.LastError == 1409 && first.ActiveShortcut == fallback, "occupied edit keeps working hotkey");
+        first.TrySet(null);
+        var original = services.Settings.Current;
+        services.Apply(original with { IsPaused = true, Hotkey = hotkey }, updateStartup: false);
+        services.Apply(services.Settings.Current with { IsPaused = false }, updateStartup: false);
+        Check(services.ActiveShortcut == fallback && services.Settings.Current.Hotkey == hotkey, "resume fallback preserves preference");
+        Check(new SettingsViewModel(services).Hotkey == fallback, "settings show actual shortcut");
+        services.Apply(services.Settings.Current with { IsPaused = true }, updateStartup: false);
+        Check(services.ActiveShortcut == null && first.TrySet(fallback), "pause releases fallback");
+        first.TrySet(null);
+        second.TrySet(null);
+        services.Apply(services.Settings.Current with { IsPaused = false }, updateStartup: false);
+        Check(services.ActiveShortcut == hotkey, "resume restores preferred shortcut when free");
+        services.Apply(original with { IsPaused = true }, updateStartup: false);
+        second.Dispose();
+        blocker.Close();
         var shell = (FrameworkElement)panel.FindName("Shell");
         Check(!shell.IsVisible, "hidden host");
         model.LoadText("The quietest way to get a point across is sometimes the clearest.");

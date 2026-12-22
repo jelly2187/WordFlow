@@ -35,6 +35,7 @@ public sealed class AppServices : IDisposable
     public AiClientService AiClient { get; }
     private SelectionReaderService SelectionReader { get; } = new();
     private HotkeyService Hotkeys { get; }
+    public string? ActiveShortcut => Hotkeys.ActiveShortcut;
     private TrayIconService Tray { get; }
 
     public static AppServices Create(string? directory = null, HttpMessageHandler? handler = null) => new(directory, handler);
@@ -50,13 +51,16 @@ public sealed class AppServices : IDisposable
 
     public void Start()
     {
-        Tray.Start();
         var settings = Settings.Current;
         var message = settings.IsPaused ? "快捷键已暂停。" :
-            Hotkeys.TrySet(settings.Hotkey) ? $"选中文字后按 {settings.Hotkey}。" :
-            $"{settings.Hotkey} 不可用，请从托盘设置其他快捷键。";
-        Tray.ShowTip(_historyError ? "历史文件读取失败，已停止写入历史。" : message);
+            Hotkeys.TryActivate(settings.Hotkey) ? ShortcutMessage : Hotkeys.FailureMessage;
+        Tray.Start();
+        Tray.ShowTip(_historyError ? message + " 历史文件读取失败，已停止写入历史。" : message);
     }
+
+    private string ShortcutMessage => ActiveShortcut == Settings.Current.Hotkey
+        ? $"选中文字后按 {ActiveShortcut}。"
+        : $"{Settings.Current.Hotkey} 已被占用，本次使用 {ActiveShortcut}。";
 
     private async void Capture()
     {
@@ -86,11 +90,13 @@ public sealed class AppServices : IDisposable
 
     public void Apply(AppSettings next, bool updateStartup = true)
     {
-        var old = Settings.Current;
+        var previousShortcut = ActiveShortcut;
+        var resuming = Settings.Current.IsPaused && !next.IsPaused;
         var originalStartup = updateStartup ? Startup.ReadCommand() : null;
         var targetStartup = next.StartWithWindows ? StartupService.LaunchCommand : null;
-        if (!Hotkeys.TrySet(next.IsPaused ? null : next.Hotkey))
-            throw new InvalidOperationException("此快捷键不可用，请更换组合。");
+        // Only choose an alternative on startup or resume, never on an explicit user edit.
+        if (!(resuming ? Hotkeys.TryActivate(next.Hotkey) : Hotkeys.TrySet(next.IsPaused ? null : next.Hotkey)))
+            throw new InvalidOperationException(Hotkeys.FailureMessage);
         var startupChanged = updateStartup && targetStartup != originalStartup;
         try
         {
@@ -99,12 +105,13 @@ public sealed class AppServices : IDisposable
         }
         catch
         {
-            Hotkeys.TrySet(old.IsPaused ? null : old.Hotkey);
+            Hotkeys.TrySet(previousShortcut);
             if (startupChanged) Startup.SetCommand(originalStartup);
             throw;
         }
         _generation++;
         Tray.Refresh();
+        if (resuming) Tray.ShowTip(ShortcutMessage);
         _panel?.RefreshSettings();
         _window?.RefreshOpacity();
     }

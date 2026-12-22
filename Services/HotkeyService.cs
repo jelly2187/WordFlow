@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows.Input;
 using System.Windows.Interop;
 
@@ -5,9 +6,32 @@ namespace WordFlow.Services;
 
 public sealed class HotkeyService(Action onPressed) : IDisposable
 {
+    private const int AlreadyRegistered = 1409;
+    private static readonly string[] Alternatives = ["Ctrl+Alt+J", "Ctrl+Alt+Shift+W", "Ctrl+Alt+F9"];
     private HwndSource? _source;
     private int _id = 9001;
     private (uint Modifiers, uint Key)? _current;
+    public string? ActiveShortcut { get; private set; }
+    public int LastError { get; private set; }
+
+    public bool TryActivate(string preferred)
+    {
+        if (TrySet(preferred)) return true;
+        foreach (var candidate in Alternatives)
+        {
+            if (LastError != AlreadyRegistered) break;
+            if (!candidate.Equals(preferred, StringComparison.OrdinalIgnoreCase) && TrySet(candidate))
+                return true;
+        }
+        return false;
+    }
+
+    public string FailureMessage => LastError switch
+    {
+        AlreadyRegistered => "快捷键已被占用，请在设置中更换组合。",
+        0 => "快捷键格式无效，请重新录入。",
+        _ => $"无法注册快捷键（Windows 错误 {LastError}），请检查设置。"
+    };
 
     public void Attach(System.Windows.Window window)
     {
@@ -17,11 +41,13 @@ public sealed class HotkeyService(Action onPressed) : IDisposable
 
     public bool TrySet(string? shortcut)
     {
+        LastError = 0;
         if (_source == null) return false;
         if (shortcut == null)
         {
             if (_current != null) NativeMethods.UnregisterHotKey(_source.Handle, _id);
             _current = null;
+            ActiveShortcut = null;
             return true;
         }
         if (!TryParse(shortcut, out var modifiers, out var key)) return false;
@@ -30,10 +56,14 @@ public sealed class HotkeyService(Action onPressed) : IDisposable
         // Keep the previous binding live until Windows accepts the replacement.
         var nextId = _id == 9001 ? 9002 : 9001;
         if (!NativeMethods.RegisterHotKey(_source.Handle, nextId, modifiers | NativeMethods.MOD_NOREPEAT, key))
+        {
+            LastError = Marshal.GetLastWin32Error();
             return false;
+        }
         if (_current != null) NativeMethods.UnregisterHotKey(_source.Handle, _id);
         _id = nextId;
         _current = (modifiers, key);
+        ActiveShortcut = shortcut;
         return true;
     }
 

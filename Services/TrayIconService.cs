@@ -34,7 +34,7 @@ public sealed class TrayIconService(AppServices services) : IDisposable
         if (_pause == null || _icon == null) return;
         var settings = services.Settings.Current;
         _pause.Text = settings.IsPaused ? "恢复快捷键" : "暂停快捷键";
-        _icon.Text = settings.IsPaused ? "WordFlow · 已暂停" : $"WordFlow · {settings.Hotkey}";
+        _icon.Text = settings.IsPaused ? "WordFlow · 已暂停" : $"WordFlow · {services.ActiveShortcut ?? "未注册快捷键"}";
     }
 
     private void TogglePause()
