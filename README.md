@@ -12,6 +12,7 @@
   <a href="https://github.com/jelly2187/WordFlow/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/jelly2187/WordFlow?label=release&amp;color=08796e"></a>
   <img alt="Windows 10 / 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4">
   <img alt="WPF · .NET 8" src="https://img.shields.io/badge/WPF-.NET%208-512BD4">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-08796e"></a>
 </p>
 
 <p align="center">
@@ -148,4 +149,4 @@ dotnet publish WordFlow.csproj -c Release -r win-x64 --self-contained true `
 
 ## 许可证
 
-本仓库尚未指定开源许可证。
+WordFlow 采用 [MIT 许可证](LICENSE)。
