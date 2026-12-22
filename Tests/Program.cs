@@ -1,4 +1,6 @@
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows.Input;
 using System.Net;
 using System.Net.Http;
 using System.Windows;
@@ -23,7 +25,8 @@ static class Program
         var directory = Path.Combine(Path.GetTempPath(), "WordFlowTests-" + Guid.NewGuid().ToString("N"));
         try
         {
-            Check(HotkeyService.TryParse("Ctrl+Alt+W", out var mods, out var vk) && mods == 3 && vk == 87, "default shortcut");
+            Check(HotkeyService.TryParse(new AppSettings().Hotkey, out var mods, out var vk) && mods == 1 && vk == 0x33, "Alt+3 default shortcut");
+            Check(Marshal.SizeOf<NativeMethods.Input>() == 40, "Win64 input layout");
             foreach (var bad in new[] { "Ctrl+C", "Ctrl+V", "A", "0", "Ctrl+Fake+W", "Ctrl+Alt", "Ctrl+Ctrl+Z" })
                 Check(!HotkeyService.TryParse(bad, out _, out _), "rejected " + bad);
             Check(!AiClientService.TryEndpoint("http://example.org", out _) &&
@@ -145,17 +148,33 @@ static class Program
             Check(focused.IsCompleted && focused.Result == "quietest", "foreground capture");
         }
         else Console.WriteLine("SKIP foreground capture: test window is not foreground");
+        if (Environment.GetCommandLineArgs().Contains("--capture"))
+        {
+            TestCapture(services, model, panel);
+            panel.ShowNearRightEdge();
+            Pump(360);
+        }
         panel.Dismiss();
         Pump(60);
         panel.ShowNearRightEdge();
         Pump(370);
         Check(shell.IsVisible, "reverse close");
-        panel.Dismiss();
+        source.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(source), 0, Key.Escape)
+            { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        Check(!panel.IsOpen, "Esc dismisses from text box");
         Pump(300);
         Check(!shell.IsVisible, "dismiss");
+        var lastOpacity = shell.Opacity;
         var options = new SettingsWindow { DataContext = settings };
         options.Show();
         Pump(100);
+        var slider = (System.Windows.Controls.Slider)options.FindName("OpacitySlider");
+        slider.Value = .7135;
+        Pump(50);
+        Check(Math.Abs(shell.Opacity - .7135) < .0001 && Math.Abs(settings.WindowOpacity - shell.Opacity) < .0001
+            && Math.Abs(((FrameworkElement)options.Content).Opacity - shell.Opacity) < .0001, "continuous opacity preview");
+        slider.Value = lastOpacity;
+        Pump(50);
         Snapshot(options, "settings");
         var provider = (System.Windows.Controls.ComboBox)options.FindName("ProviderBox");
         var modelBox = (System.Windows.Controls.ComboBox)options.FindName("ModelBox");
@@ -168,12 +187,60 @@ static class Program
         Check(modelBox.Text == "deepseek-v4-flash" && password.Password == "second-key", "provider UI updates model and key");
         modelBox.SelectedIndex = 1;
         Check(settings.Model == "deepseek-v4-pro", "model dropdown");
+        slider.Value = .612;
         options.Close();
+        Check(Math.Abs(shell.Opacity - lastOpacity) < .0001, "cancel restores opacity");
+        var prefs = services.Settings.Current;
+        services.Apply(prefs with { WindowOpacity = .734 }, updateStartup: false);
+        var verify = new SettingsService(services.Settings.AppDirectory);
+        verify.Load();
+        Check(verify.Current.WindowOpacity == .734 && shell.Opacity == .734, "opacity persists after reload");
         var log = new HistoryWindow { DataContext = history };
         log.Show();
         Pump(100);
         Snapshot(log, "history");
         log.Close();
+    }
+
+    static void TestCapture(AppServices services, MainViewModel model, MainWindow panel)
+    {
+        var prefs = services.Settings.Current;
+        services.Apply(prefs with { IsPaused = false, Hotkey = "Alt+3" }, updateStartup: false);
+        Check(services.ActiveShortcut == "Alt+3", "Alt+3 registered");
+        var sample = new System.Windows.Controls.TextBox { Text = "Start 选中示例 end" };
+        var editor = new Window { Title = "WordFlow test", Width = 310, Height = 120, Content = sample, Topmost = true };
+        editor.Show();
+        editor.Activate();
+        sample.Focus();
+        sample.Select(6, 4);
+        Pump(160);
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(editor).Handle;
+        for (var i = 0; i < 20 && NativeMethods.GetForegroundWindow() != hwnd; i++) Pump(80);
+        sample.Focus();
+        sample.Select(6, 4);
+        if (NativeMethods.GetForegroundWindow() != hwnd || !sample.IsKeyboardFocused)
+        {
+            Console.WriteLine("SKIP keyboard injection: no foreground permission for sample editor");
+            services.Apply(prefs, updateStartup: false);
+            editor.Close();
+            return;
+        }
+        var before = NativeMethods.GetClipboardSequenceNumber();
+        NativeMethods.Input[] keys = [NativeMethods.Input.Key(0x12), NativeMethods.Input.Key(0x33),
+            NativeMethods.Input.Key(0x33, true), NativeMethods.Input.Key(0x12, true)];
+        Check(NativeMethods.SendInput(4, keys, Marshal.SizeOf<NativeMethods.Input>()) == 4, "Alt+3 input delivered");
+        for (int i = 0; i < 80 && model.SourceText != "选中示例"; i++) Pump(25);
+        Check(panel.IsOpen && model.SourceText == "选中示例", "selection filled original text");
+        Check(NativeMethods.GetClipboardSequenceNumber() == before, "direct capture leaves clipboard untouched");
+        Pump(360);
+        var box = (System.Windows.Controls.TextBox)panel.FindName("SourceBox");
+        Check(box.Text == "选中示例", "selected text visible in panel");
+        box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box), 0, Key.Escape)
+            { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        Pump(280);
+        Check(!panel.IsOpen && services.ActiveShortcut == "Alt+3", "Esc dismisses without unregistering shortcut");
+        services.Apply(prefs, updateStartup: false);
+        editor.Close();
     }
 
     static void Pump(int ms)

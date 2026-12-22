@@ -24,7 +24,11 @@ public partial class SettingsWindow : Window
             };
             Model.Saved += () => DialogResult = true;
         };
-        Closed += (_, _) => Model.CancelTest();
+        Closed += (_, _) =>
+        {
+            Model.CancelTest();
+            Model.EndPreview();
+        };
     }
 
     private void RefreshKey()

@@ -29,7 +29,7 @@ public sealed class SettingsService
             settings.KeysByEndpoint.TryAdd(endpoint, settings.ApiKeyProtected);
             settings.ApiKeyProtected = "";
         }
-        if (!HotkeyService.TryParse(settings.Hotkey, out _, out _)) settings.Hotkey = "Ctrl+Alt+W";
+        if (!HotkeyService.TryParse(settings.Hotkey, out _, out _)) settings.Hotkey = AppSettings.DefaultHotkey;
         settings.WindowOpacity = Math.Clamp(settings.WindowOpacity, 0.55, 1);
         settings.HistoryLimit = Math.Clamp(settings.HistoryLimit, 1, 200);
         Current = settings;

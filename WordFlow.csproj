@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**;Tests/**</DefaultItemExcludes>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <AssemblyName>WordFlow</AssemblyName>
     <RootNamespace>WordFlow</RootNamespace>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="WordFlow.Tests" />
+    <Resource Include="Assets\WordFlowPortrait.png" />
     <Resource Include="Assets\WordFlowIcon.ico" />
     <Resource Include="Assets\WordFlowIcon.transparent.png" />
   </ItemGroup>

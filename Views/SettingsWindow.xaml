@@ -1,7 +1,7 @@
 <Window x:Class="WordFlow.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="WordFlow 设置" Width="660" Height="690" FontFamily="Microsoft YaHei UI" FontSize="14"
+        Title="WordFlow 设置" Width="660" Height="718" FontFamily="Microsoft YaHei UI" FontSize="14"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize" AllowsTransparency="True"
         WindowStyle="None" Background="Transparent" Icon="../Assets/WordFlowIcon.ico">
   <Window.Resources>
@@ -14,7 +14,7 @@
       <Setter Property="Margin" Value="0,0,0,12"/>
     </Style>
   </Window.Resources>
-  <Border Margin="9" Padding="26,20" CornerRadius="18" BorderBrush="White" BorderThickness="1" Background="{StaticResource Glass}">
+  <Border Opacity="{Binding WindowOpacity}" Margin="9" Padding="26,20" CornerRadius="18" BorderBrush="White" BorderThickness="1" Background="{StaticResource Glass}">
     <Border.Effect><DropShadowEffect Color="#23354C" ShadowDepth="2" BlurRadius="9" Opacity=".25"/></Border.Effect>
     <Grid>
       <Grid.RowDefinitions>
@@ -22,11 +22,13 @@
         <RowDefinition Height="*"/>
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
-      <DockPanel Margin="0,0,0,18" MouseLeftButtonDown="DragHeader" Background="Transparent">
+      <DockPanel Height="68" Margin="0,-8,0,14" MouseLeftButtonDown="DragHeader" Background="Transparent">
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" IsCancel="True" ToolTip="关闭"/>
+        <Image DockPanel.Dock="Right" Height="68" Width="140" VerticalAlignment="Bottom" Margin="0,0,15,0" Style="{StaticResource Portrait}"/>
         <Image Width="36" Height="36" Source="../Assets/WordFlowIcon.transparent.png" Margin="0,0,12,0"/>
         <TextBlock Text="WordFlow 设置" FontWeight="SemiBold" FontSize="22" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center"/>
       </DockPanel>
+      <Border VerticalAlignment="Bottom" Height="1" Margin="0,0,0,13" Background="#B8CFDFDE"/>
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,6,0">
           <TextBlock Text="AI 服务" Style="{StaticResource Section}"/>
@@ -73,8 +75,8 @@
                 <TextBlock DockPanel.Dock="Right" Text="{Binding WindowOpacity, StringFormat={}{0:P0}}" Foreground="#14635A"/>
                 <TextBlock Text="窗口不透明度" Style="{StaticResource LabelText}"/>
               </DockPanel>
-              <Slider Minimum="0.55" Maximum="1" VerticalAlignment="Center" Height="20" Margin="0,10" IsMoveToPointEnabled="True" IsSnapToTickEnabled="False"
-                      Value="{Binding WindowOpacity, UpdateSourceTrigger=PropertyChanged}"/>
+              <Slider x:Name="OpacitySlider" Style="{StaticResource OpacitySliderStyle}" Minimum="0.55" Maximum="1" VerticalAlignment="Center" Height="40" IsMoveToPointEnabled="True" IsSnapToTickEnabled="False"
+                      Value="{Binding WindowOpacity, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
             </StackPanel>
           </UniformGrid>
           <UniformGrid Columns="2" Margin="-8,20,-8,6">

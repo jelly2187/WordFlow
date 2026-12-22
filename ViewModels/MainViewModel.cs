@@ -85,7 +85,7 @@ public sealed class MainViewModel : ViewModelBase
         Cancel();
         SourceText = text;
         ResultText = "";
-        if (string.IsNullOrWhiteSpace(text)) StatusText = "未获取到选区，可手动粘贴原文。";
+        if (string.IsNullOrWhiteSpace(text)) StatusText = "未读到选区，请重新划词或粘贴原文。";
         else if (text.Length <= 12000) StatusText = "已读取选区";
     }
 

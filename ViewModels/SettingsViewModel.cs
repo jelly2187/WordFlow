@@ -22,6 +22,7 @@ public sealed class SettingsViewModel : ViewModelBase
     private AiProviderPreset _selectedProvider;
     private string _baseUrl;
     private string _model;
+    private double _windowOpacity;
     private string _hotkey;
     private string _statusText = "";
     private string _customAddress = "";
@@ -98,7 +99,17 @@ public sealed class SettingsViewModel : ViewModelBase
     public string SourceLanguage { get; set; }
     public string TargetLanguage { get; set; }
     public string Hotkey { get => _hotkey; set => SetProperty(ref _hotkey, value); }
-    public double WindowOpacity { get; set; }
+    public double WindowOpacity
+    {
+        get => _windowOpacity;
+        set
+        {
+            if (SetProperty(ref _windowOpacity, Math.Clamp(value, 0.55, 1)))
+                _services.PreviewOpacity(_windowOpacity);
+        }
+    }
+
+    public void EndPreview() => _services.PreviewOpacity(_services.Settings.Current.WindowOpacity);
     public bool StartWithWindows { get; set; }
     public bool SaveHistory { get; set; }
     public string StatusText { get => _statusText; set => SetProperty(ref _statusText, value); }

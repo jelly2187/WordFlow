@@ -5,7 +5,7 @@
     <SolidColorBrush x:Key="InkBrush" Color="#101828" />
     <SolidColorBrush x:Key="MutedBrush" Color="#667085" />
     <SolidColorBrush x:Key="LineBrush" Color="#D9E1EC" />
-    <SolidColorBrush x:Key="PrimaryBrush" Color="#126D63" />
+    <SolidColorBrush x:Key="PrimaryBrush" Color="#086E68" />
 
     <Style TargetType="TextBox">
       <Setter Property="FontSize" Value="14" />
@@ -150,24 +150,71 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="Portrait" TargetType="Image">
+      <Setter Property="Source" Value="/WordFlow;component/Assets/WordFlowPortrait.png"/>
+      <Setter Property="RenderOptions.BitmapScalingMode" Value="HighQuality"/>
+      <Setter Property="IsHitTestVisible" Value="False"/>
+      <Setter Property="Stretch" Value="Uniform"/>
+    </Style>
+    <Style x:Key="TrackSegment" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RepeatButton">
+            <Grid Background="Transparent">
+              <Border Height="5" CornerRadius="2.5" Background="{TemplateBinding Background}"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="OpacitySliderStyle" TargetType="Slider">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Slider">
+            <Grid Background="Transparent" Cursor="Hand">
+              <Track x:Name="PART_Track" Height="36">
+                <Track.DecreaseRepeatButton>
+                  <RepeatButton Style="{StaticResource TrackSegment}" Background="#138479" Command="Slider.DecreaseLarge"/>
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb Width="20">
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb">
+                        <Grid Background="Transparent">
+                          <Ellipse Height="18" Width="18" Fill="White" Stroke="#12786F" StrokeThickness="3"/>
+                        </Grid>
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton>
+                  <RepeatButton Style="{StaticResource TrackSegment}" Background="#B6D6D4" Command="Slider.IncreaseLarge"/>
+                </Track.IncreaseRepeatButton>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <LinearGradientBrush x:Key="Glass" StartPoint="0,0" EndPoint="1,1">
-      <GradientStop Color="#FCFFFFFF" Offset="0"/>
-      <GradientStop Color="#F6EBF3FF" Offset=".42"/>
-      <GradientStop Color="#F8E2F5EF" Offset="1"/>
+      <GradientStop Color="#FCFCFFFE" Offset="0"/>
+      <GradientStop Color="#F6E6F7F6" Offset=".42"/>
+      <GradientStop Color="#F9F5EDF7" Offset="1"/>
     </LinearGradientBrush>
     <Style x:Key="Secondary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Foreground" Value="#224757"/>
-      <Setter Property="Background" Value="#DAFFFFFF"/>
+      <Setter Property="Background" Value="#EDFFFFFF"/>
     </Style>
     <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource Secondary}">
       <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
       <Setter Property="FontWeight" Value="Normal"/>
       <Setter Property="FontSize" Value="16"/>
       <Setter Property="Padding" Value="0"/>
-      <Setter Property="Width" Value="38"/>
-      <Setter Property="MinWidth" Value="38"/>
-      <Setter Property="MinHeight" Value="38"/>
-      <Setter Property="Margin" Value="6,0,0,0"/>
+      <Setter Property="Width" Value="36"/>
+      <Setter Property="MinWidth" Value="36"/>
+      <Setter Property="MinHeight" Value="36"/>
+      <Setter Property="Margin" Value="2,0,0,0"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
       <Style.Triggers>

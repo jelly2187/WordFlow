@@ -72,7 +72,7 @@ public sealed class AppServices : IDisposable
         var foreground = NativeMethods.GetForegroundWindow();
         _reading = true;
         string text;
-        try { text = await SelectionReader.ReadAsync(foreground); }
+        try { text = await SelectionReader.ReadAsync(foreground, () => !_disposed && generation == _generation); }
         finally { _reading = false; }
         if (_disposed || generation != _generation || NativeMethods.GetForegroundWindow() != foreground) return;
         _panel.LoadText(text);
@@ -85,6 +85,8 @@ public sealed class AppServices : IDisposable
         _generation++;
         _window?.ShowNearRightEdge();
     }
+
+    public void PreviewOpacity(double opacity) => _window?.RefreshOpacity(opacity);
 
     public void CancelCapture() => _generation++;
 

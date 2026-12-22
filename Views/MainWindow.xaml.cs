@@ -37,7 +37,7 @@ public partial class MainWindow : Window
     {
         var area = SystemParameters.WorkArea;
         Width = Math.Min(510, area.Width);
-        Height = Math.Min(660, area.Height);
+        Height = Math.Min(704, area.Height);
         Left = area.Right - Width;
         var center = area.Top + area.Height / 2;
         if (NativeMethods.GetCursorPos(out var cursor))
@@ -50,7 +50,7 @@ public partial class MainWindow : Window
         Top = center - Height / 2;
     }
 
-    public void RefreshOpacity() => Shell.Opacity = Model.Services.Settings.Current.WindowOpacity;
+    public void RefreshOpacity(double? opacity = null) => Shell.Opacity = opacity ?? Model.Services.Settings.Current.WindowOpacity;
 
     public void ShowNearRightEdge()
     {
@@ -64,6 +64,7 @@ public partial class MainWindow : Window
             Slide(true);
         }
         Activate();
+        if (!IsActive) NativeMethods.SetForegroundWindow(new WindowInteropHelper(this).Handle);
         SourceBox.Focus();
         SourceBox.CaretIndex = 0;
         SourceBox.ScrollToHome();
@@ -104,7 +105,8 @@ public partial class MainWindow : Window
 
     private void Window_OnKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key != System.Windows.Input.Key.Escape) return;
+        var key = e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key;
+        if (key != System.Windows.Input.Key.Escape || !IsOpen) return;
         e.Handled = true;
         Dismiss();
     }
