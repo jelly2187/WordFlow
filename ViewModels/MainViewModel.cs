@@ -1,4 +1,4 @@
-using System.Windows.Input;
+using System.Net.Http;
 using WordFlow.Models;
 using WordFlow.Services;
 
@@ -6,126 +6,150 @@ namespace WordFlow.ViewModels;
 
 public sealed class MainViewModel : ViewModelBase
 {
-    private readonly AppServices _services;
-    private CancellationTokenSource? _activeRequest;
-    private string _sourceText = "";
-    private string _resultText = "";
-    private string _statusText = "选择文本后双击 Ctrl+C 触发。";
-    private bool _isBusy;
+    private CancellationTokenSource? _active;
+    private string _source = "";
+    private string _result = "";
+    private string _status = "等待输入";
+    private bool _busy;
 
     public MainViewModel(AppServices services)
     {
-        _services = services;
-        TranslateCommand = new RelayCommand(() => _ = RunAsync(AiOperation.Translate), () => !IsBusy);
-        ExplainCommand = new RelayCommand(() => _ = RunAsync(AiOperation.Explain), () => !IsBusy);
-        PolishCommand = new RelayCommand(() => _ = RunAsync(AiOperation.Polish), () => !IsBusy);
-        CopyCommand = new RelayCommand(CopyResult, () => !string.IsNullOrWhiteSpace(ResultText));
-        CloseCommand = new RelayCommand(() => System.Windows.Application.Current.MainWindow.Hide());
+        Services = services;
+        TranslateCommand = Operation(AiOperation.Translate);
+        ExplainCommand = Operation(AiOperation.Explain);
+        PolishCommand = Operation(AiOperation.Polish);
+        CopyCommand = new RelayCommand(CopyResult, () => ResultText.Length > 0);
+        CancelCommand = new RelayCommand(Cancel);
+        SettingsCommand = new RelayCommand(services.ShowSettings);
+        HistoryCommand = new RelayCommand(services.ShowHistory);
     }
 
-    public string SourceText
-    {
-        get => _sourceText;
-        set => SetProperty(ref _sourceText, value);
-    }
-
-    public string ResultText
-    {
-        get => _resultText;
-        set
-        {
-            if (SetProperty(ref _resultText, value))
-            {
-                CopyCommand.RaiseCanExecuteChanged();
-            }
-        }
-    }
-
-    public string StatusText
-    {
-        get => _statusText;
-        set => SetProperty(ref _statusText, value);
-    }
-
-    public bool IsBusy
-    {
-        get => _isBusy;
-        set
-        {
-            if (SetProperty(ref _isBusy, value))
-            {
-                TranslateCommand.RaiseCanExecuteChanged();
-                ExplainCommand.RaiseCanExecuteChanged();
-                PolishCommand.RaiseCanExecuteChanged();
-            }
-        }
-    }
-
+    public AppServices Services { get; }
     public RelayCommand TranslateCommand { get; }
     public RelayCommand ExplainCommand { get; }
     public RelayCommand PolishCommand { get; }
     public RelayCommand CopyCommand { get; }
-    public ICommand CloseCommand { get; }
-    public AppServices Services => _services;
+    public RelayCommand CancelCommand { get; }
+    public RelayCommand SettingsCommand { get; }
+    public RelayCommand HistoryCommand { get; }
+    public string Target => Services.Settings.Current.TargetLanguage;
+    public string Model => Services.Settings.Current.Model;
+    public string LengthLabel => $"{SourceText.Length:N0} / 12,000";
+    public string StatusText { get => _status; private set => SetProperty(ref _status, value); }
 
-    private async Task RunAsync(AiOperation operation)
+    public string SourceText
     {
-        if (string.IsNullOrWhiteSpace(SourceText))
+        get => _source;
+        set
         {
-            StatusText = "没有可处理的文本。";
-            return;
+            if (!SetProperty(ref _source, value)) return;
+            Cancel();
+            ResultText = "";
+            StatusText = value.Length > 12000 ? "原文超过 12,000 字符，请缩短。" :
+                string.IsNullOrWhiteSpace(value) ? "等待输入" : "就绪";
+            OnPropertyChanged(nameof(LengthLabel));
+            RefreshCommands();
         }
+    }
 
-        _activeRequest?.Cancel();
-        _activeRequest = new CancellationTokenSource();
+    public string ResultText
+    {
+        get => _result;
+        private set { if (SetProperty(ref _result, value)) CopyCommand.RaiseCanExecuteChanged(); }
+    }
+
+    public bool IsBusy
+    {
+        get => _busy;
+        private set { if (SetProperty(ref _busy, value)) RefreshCommands(); }
+    }
+
+    private RelayCommand Operation(AiOperation operation) => new(() => _ = RunAsync(operation),
+        () => !IsBusy && SourceText.Length <= 12000 && !string.IsNullOrWhiteSpace(SourceText));
+
+    private void RefreshCommands()
+    {
+        TranslateCommand.RaiseCanExecuteChanged();
+        ExplainCommand.RaiseCanExecuteChanged();
+        PolishCommand.RaiseCanExecuteChanged();
+    }
+
+    public void RefreshSettings()
+    {
+        OnPropertyChanged(nameof(Target));
+        OnPropertyChanged(nameof(Model));
+    }
+
+    public void LoadText(string text)
+    {
+        Cancel();
+        SourceText = text;
+        ResultText = "";
+        if (string.IsNullOrWhiteSpace(text)) StatusText = "未获取到选区，可手动粘贴原文。";
+        else if (text.Length <= 12000) StatusText = "已读取选区";
+    }
+
+    public void Cancel()
+    {
+        var previous = _active;
+        _active = null;
+        if (previous == null) return;
+        previous.Cancel();
+        IsBusy = false;
+        StatusText = "已取消";
+    }
+
+    public async Task RunAsync(AiOperation operation)
+    {
+        Cancel();
+        using var request = new CancellationTokenSource();
+        _active = request;
+        var text = SourceText;
+        var settings = Services.Settings.Current;
+        ResultText = "";
         IsBusy = true;
         StatusText = operation switch
         {
-            AiOperation.Translate => "正在翻译...",
-            AiOperation.Explain => "正在解释...",
-            AiOperation.Polish => "正在润色...",
-            _ => "正在处理..."
+            AiOperation.Translate => "正在翻译…",
+            AiOperation.Explain => "正在解释…",
+            _ => "正在润色…"
         };
-
         try
         {
-            var result = await _services.AiClient.RunAsync(operation, SourceText, _activeRequest.Token);
+            var result = await Services.AiClient.RunAsync(operation, text, settings, request.Token);
+            if (_active != request) return;
             ResultText = result;
-            StatusText = "已完成。";
-            _services.History.Add(new HistoryItem
+            StatusText = "已完成";
+            Services.History.Add(new HistoryItem
             {
-                Operation = operation,
-                SourceText = SourceText,
-                ResultText = result,
-                SourceLanguage = _services.Settings.Current.SourceLanguage,
-                TargetLanguage = _services.Settings.Current.TargetLanguage,
-                Model = _services.Settings.Current.Model
+                Operation = operation, SourceText = text, ResultText = result,
+                SourceLanguage = settings.SourceLanguage, TargetLanguage = settings.TargetLanguage, Model = settings.Model
             });
-        }
-        catch (OperationCanceledException)
-        {
-            StatusText = "已取消。";
         }
         catch (Exception ex)
         {
-            StatusText = ex.Message;
+            if (_active != request) return;
+            StatusText = ResultText.Length > 0 ? "已完成，但未能保存历史记录。" : ex switch
+            {
+                OperationCanceledException => "请求超时，请稍后重试。",
+                HttpRequestException => "无法连接服务，请检查网络与接口地址。",
+                InvalidOperationException => ex.Message,
+                _ => "服务响应异常，请检查接口与模型。"
+            };
         }
         finally
         {
-            IsBusy = false;
+            if (_active == request)
+            {
+                _active = null;
+                IsBusy = false;
+            }
         }
     }
 
     private void CopyResult()
     {
-        try
-        {
-            System.Windows.Clipboard.SetText(ResultText);
-            StatusText = "结果已复制到剪贴板。";
-        }
-        catch
-        {
-            StatusText = "剪贴板暂时不可用，请稍后再试。";
-        }
+        try { System.Windows.Clipboard.SetText(ResultText); StatusText = "结果已复制"; }
+        catch { StatusText = "剪贴板被占用，请重试。"; }
     }
 }

@@ -7,20 +7,22 @@ public sealed class StartupService
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string AppName = "WordFlow";
 
-    public bool IsEnabled()
+    public static string LaunchCommand => $"\"{Environment.ProcessPath}\"";
+
+    public string? ReadCommand()
     {
         using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath);
-        return key?.GetValue(AppName) is string;
+        return key?.GetValue(AppName) as string;
     }
 
-    public void SetEnabled(bool enabled)
+    public void SetCommand(string? command)
     {
         using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true)
             ?? Registry.CurrentUser.CreateSubKey(RunKeyPath, writable: true);
 
-        if (enabled)
+        if (command != null)
         {
-            key.SetValue(AppName, $"\"{Environment.ProcessPath}\"");
+            key.SetValue(AppName, command);
         }
         else
         {

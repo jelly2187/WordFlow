@@ -14,101 +14,153 @@ public sealed class SettingsViewModel : ViewModelBase
         new("custom", "自定义 OpenAI 兼容接口", "", [])
     ];
 
+    public IReadOnlyList<string> Languages { get; } = ["自动检测", "中文", "繁體中文", "英语", "日语", "韩语", "法语", "德语", "西班牙语", "俄语"];
+    public IEnumerable<string> Targets => Languages.Skip(1);
     private readonly AppServices _services;
+    private readonly Dictionary<string, string> _keys;
+    private readonly Dictionary<string, string> _drafts = new();
     private AiProviderPreset _selectedProvider;
-    private IReadOnlyList<string> _modelOptions;
     private string _baseUrl;
     private string _model;
-    private string _apiKey;
-    private string _sourceLanguage;
-    private string _targetLanguage;
     private string _hotkey;
-    private double _windowOpacity;
-    private bool _startWithWindows;
     private string _statusText = "";
+    private string _customAddress = "";
+    private CancellationTokenSource? _test;
 
     public SettingsViewModel(AppServices services)
     {
         _services = services;
         var settings = services.Settings.Current;
-        _selectedProvider = ProviderPresets.FirstOrDefault(x => x.Id == settings.ProviderPresetId)
-            ?? ProviderPresets.First();
-        _modelOptions = _selectedProvider.Models;
-        _baseUrl = settings.BaseUrl;
-        _model = settings.Model;
-        _apiKey = services.Secrets.Unprotect(settings.ApiKeyProtected);
-        _sourceLanguage = settings.SourceLanguage;
-        _targetLanguage = settings.TargetLanguage;
+        _keys = new(settings.KeysByEndpoint);
+        _selectedProvider = ProviderPresets.FirstOrDefault(x => x.Id == settings.ProviderPresetId
+            && x.BaseUrl == settings.BaseUrl) ?? ProviderPresets.Last();
+        _baseUrl = settings.BaseUrl ?? "";
+        if (IsCustom) _customAddress = _baseUrl;
+        _model = settings.Model ?? "";
+        SourceLanguage = settings.SourceLanguage == "auto" ? "自动检测" : settings.SourceLanguage;
+        TargetLanguage = settings.TargetLanguage;
         _hotkey = settings.Hotkey;
-        _windowOpacity = settings.WindowOpacity;
-        _startWithWindows = settings.StartWithWindows || services.Startup.IsEnabled();
+        WindowOpacity = settings.WindowOpacity;
+        StartWithWindows = services.Startup.ReadCommand() != null;
+        SaveHistory = settings.SaveHistory;
         SaveCommand = new RelayCommand(Save);
+        TestCommand = new RelayCommand(() => _ = TestAsync(), () => _test == null);
     }
 
+    public event Action? Saved;
     public IReadOnlyList<AiProviderPreset> Presets => ProviderPresets;
-
     public AiProviderPreset SelectedProvider
     {
         get => _selectedProvider;
         set
         {
-            if (!SetProperty(ref _selectedProvider, value))
-            {
-                return;
-            }
-
-            ModelOptions = value.Models;
-            if (value.Id != "custom")
-            {
-                BaseUrl = value.BaseUrl;
-                Model = value.Models.FirstOrDefault() ?? "";
-            }
+            if (value == null || !SetProperty(ref _selectedProvider, value)) return;
+            OnPropertyChanged(nameof(IsCustom));
+            BaseUrl = IsCustom ? _customAddress : value.BaseUrl;
+            OnPropertyChanged(nameof(ModelOptions));
+            Model = value.Models.FirstOrDefault() ?? "";
         }
     }
 
-    public IReadOnlyList<string> ModelOptions
+    public bool IsCustom => SelectedProvider.Id == "custom";
+    public IReadOnlyList<string> ModelOptions => SelectedProvider.Models;
+    public string BaseUrl
     {
-        get => _modelOptions;
-        set => SetProperty(ref _modelOptions, value);
+        get => _baseUrl;
+        set
+        {
+            if (!SetProperty(ref _baseUrl, value)) return;
+            if (IsCustom) _customAddress = value;
+            CancelTest();
+            OnPropertyChanged(nameof(ApiKey));
+        }
     }
 
-    public string BaseUrl { get => _baseUrl; set => SetProperty(ref _baseUrl, value); }
-    public string Model { get => _model; set => SetProperty(ref _model, value); }
-    public string ApiKey { get => _apiKey; set => SetProperty(ref _apiKey, value); }
-    public string SourceLanguage { get => _sourceLanguage; set => SetProperty(ref _sourceLanguage, value); }
-    public string TargetLanguage { get => _targetLanguage; set => SetProperty(ref _targetLanguage, value); }
+    public string ApiKey
+    {
+        get
+        {
+            if (!AiClientService.TryEndpoint(BaseUrl, out var endpoint)) return "";
+            return _drafts.TryGetValue(endpoint, out var draft) ? draft :
+                _services.Secrets.Unprotect(_keys.GetValueOrDefault(endpoint) ?? "");
+        }
+        set
+        {
+            CancelTest();
+            if (AiClientService.TryEndpoint(BaseUrl, out var endpoint)) _drafts[endpoint] = value;
+            else StatusText = "请先填写有效的服务地址。";
+        }
+    }
+
+    public string Model { get => _model; set { if (SetProperty(ref _model, value)) CancelTest(); } }
+    public string SourceLanguage { get; set; }
+    public string TargetLanguage { get; set; }
     public string Hotkey { get => _hotkey; set => SetProperty(ref _hotkey, value); }
-    public double WindowOpacity { get => _windowOpacity; set => SetProperty(ref _windowOpacity, value); }
-    public bool StartWithWindows { get => _startWithWindows; set => SetProperty(ref _startWithWindows, value); }
+    public double WindowOpacity { get; set; }
+    public bool StartWithWindows { get; set; }
+    public bool SaveHistory { get; set; }
     public string StatusText { get => _statusText; set => SetProperty(ref _statusText, value); }
     public RelayCommand SaveCommand { get; }
+    public RelayCommand TestCommand { get; }
+
+    private AppSettings Build()
+    {
+        if (!AiClientService.TryEndpoint(BaseUrl, out _))
+            throw new InvalidOperationException("请输入 HTTPS 地址，本机可使用 HTTP。");
+        if (string.IsNullOrWhiteSpace(Model)) throw new InvalidOperationException("请输入模型名称。");
+        var keys = new Dictionary<string, string>(_keys);
+        foreach (var (url, key) in _drafts)
+        {
+            if (string.IsNullOrWhiteSpace(key)) keys.Remove(url);
+            else keys[url] = _services.Secrets.Protect(key.Trim());
+        }
+        return _services.Settings.Current with
+        {
+            KeysByEndpoint = keys, ApiKeyProtected = "", ProviderPresetId = SelectedProvider.Id,
+            BaseUrl = BaseUrl.Trim(), Model = Model.Trim(), Hotkey = Hotkey,
+            SourceLanguage = string.IsNullOrWhiteSpace(SourceLanguage) || SourceLanguage == "自动检测" ? "auto" : SourceLanguage.Trim(),
+            TargetLanguage = string.IsNullOrWhiteSpace(TargetLanguage) ? "中文" : TargetLanguage.Trim(),
+            WindowOpacity = Math.Clamp(WindowOpacity, .55, 1),
+            StartWithWindows = StartWithWindows, SaveHistory = SaveHistory
+        };
+    }
 
     private void Save()
     {
-        var settings = _services.Settings.Current;
-        settings.ProviderPresetId = SelectedProvider.Id;
-        settings.BaseUrl = string.IsNullOrWhiteSpace(BaseUrl) ? "https://api.openai.com/v1" : BaseUrl.Trim();
-        settings.Model = string.IsNullOrWhiteSpace(Model) ? "gpt-4o-mini" : Model.Trim();
-        settings.ApiKeyProtected = _services.Secrets.Protect(ApiKey);
-        settings.SourceLanguage = string.IsNullOrWhiteSpace(SourceLanguage) ? "auto" : SourceLanguage.Trim();
-        settings.TargetLanguage = string.IsNullOrWhiteSpace(TargetLanguage) ? "中文" : TargetLanguage.Trim();
-        settings.Hotkey = string.IsNullOrWhiteSpace(Hotkey) ? "Ctrl+Alt+W" : Hotkey.Trim();
-        settings.EnableAnimations = true;
-        settings.WindowOpacity = Math.Clamp(WindowOpacity, 0.55, 1);
-        settings.StartWithWindows = StartWithWindows;
-        _services.Settings.Save(settings);
-        _services.Startup.SetEnabled(StartWithWindows);
-        _services.RefreshHotkey();
-        StatusText = "设置已保存。";
-
-        foreach (var window in System.Windows.Application.Current.Windows.OfType<Window>())
+        try
         {
-            if (window.DataContext == this)
-            {
-                window.DialogResult = true;
-                window.Close();
-                break;
-            }
+            _services.Apply(Build());
+            Saved?.Invoke();
+        }
+        catch (Exception ex) { StatusText = ex is InvalidOperationException ? ex.Message : "保存失败，请检查配置和开机启动权限。"; }
+    }
+
+    public void CancelTest()
+    {
+        _test?.Cancel();
+        StatusText = "";
+    }
+
+    private async Task TestAsync()
+    {
+        using var test = new CancellationTokenSource();
+        _test = test;
+        TestCommand.RaiseCanExecuteChanged();
+        StatusText = "正在测试连接…";
+        try
+        {
+            await _services.AiClient.RunAsync(AiOperation.Translate, "Hello", Build(), test.Token);
+            if (!test.IsCancellationRequested) StatusText = "连接成功，模型已响应。";
+        }
+        catch (Exception ex)
+        {
+            if (!test.IsCancellationRequested)
+                StatusText = ex is InvalidOperationException ? ex.Message : "无法连接，请检查网络和设置。";
+        }
+        finally
+        {
+            _test = null;
+            TestCommand.RaiseCanExecuteChanged();
         }
     }
 }

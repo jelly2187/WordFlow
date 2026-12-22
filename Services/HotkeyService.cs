@@ -1,100 +1,85 @@
-using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 
 namespace WordFlow.Services;
 
-public sealed class HotkeyService : IDisposable
+public sealed class HotkeyService(Action onPressed) : IDisposable
 {
-    private const int HotkeyId = 9001;
-    private readonly SettingsService _settingsService;
-    private readonly SelectionReaderService _selectionReader;
-    private readonly Action<string> _onTextCaptured;
     private HwndSource? _source;
+    private int _id = 9001;
+    private (uint Modifiers, uint Key)? _current;
 
-    public HotkeyService(SettingsService settingsService, SelectionReaderService selectionReader, Action<string> onTextCaptured)
+    public void Attach(System.Windows.Window window)
     {
-        _settingsService = settingsService;
-        _selectionReader = selectionReader;
-        _onTextCaptured = onTextCaptured;
+        _source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle());
+        _source.AddHook(WndProc);
     }
 
-    public void Register(Window window)
+    public bool TrySet(string? shortcut)
     {
-        var helper = new WindowInteropHelper(window);
-        _source = HwndSource.FromHwnd(helper.Handle);
-        _source?.AddHook(WndProc);
-
-        if (TryParseHotkey(_settingsService.Current.Hotkey, out var modifiers, out var key))
+        if (_source == null) return false;
+        if (shortcut == null)
         {
-            NativeMethods.RegisterHotKey(helper.Handle, HotkeyId, modifiers, key);
+            if (_current != null) NativeMethods.UnregisterHotKey(_source.Handle, _id);
+            _current = null;
+            return true;
         }
-    }
+        if (!TryParse(shortcut, out var modifiers, out var key)) return false;
+        if (_current == (modifiers, key)) return true;
 
-    public void Refresh(Window window)
-    {
-        Dispose();
-        Register(window);
+        // Keep the previous binding live until Windows accepts the replacement.
+        var nextId = _id == 9001 ? 9002 : 9001;
+        if (!NativeMethods.RegisterHotKey(_source.Handle, nextId, modifiers | NativeMethods.MOD_NOREPEAT, key))
+            return false;
+        if (_current != null) NativeMethods.UnregisterHotKey(_source.Handle, _id);
+        _id = nextId;
+        _current = (modifiers, key);
+        return true;
     }
 
     public void Dispose()
     {
-        if (_source is not null)
+        if (_source is { IsDisposed: false })
         {
-            NativeMethods.UnregisterHotKey(_source.Handle, HotkeyId);
+            TrySet(null);
             _source.RemoveHook(WndProc);
-            _source = null;
         }
+        _source = null;
     }
 
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
-        if (msg == NativeMethods.WM_HOTKEY && wParam.ToInt32() == HotkeyId && !_settingsService.Current.IsPaused)
+        if (msg == NativeMethods.WM_HOTKEY && wParam == _id && _current != null)
         {
             handled = true;
-            System.Windows.Application.Current.Dispatcher.BeginInvoke(async () =>
-            {
-                var text = await _selectionReader.ReadSelectedTextAsync();
-                if (!string.IsNullOrWhiteSpace(text))
-                {
-                    _onTextCaptured(text);
-                }
-            });
+            onPressed();
         }
-
-        return nint.Zero;
+        return 0;
     }
 
-    private static bool TryParseHotkey(string hotkey, out uint modifiers, out uint key)
+    public static bool TryParse(string? shortcut, out uint modifiers, out uint key)
     {
-        modifiers = 0;
-        key = 0;
-
-        var parts = hotkey.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        foreach (var part in parts)
+        modifiers = key = 0;
+        if (string.IsNullOrWhiteSpace(shortcut)) return false;
+        var parts = shortcut.Split('+', StringSplitOptions.TrimEntries);
+        foreach (var part in parts[..^1])
         {
-            if (part.Equals("Ctrl", StringComparison.OrdinalIgnoreCase) || part.Equals("Control", StringComparison.OrdinalIgnoreCase))
+            uint flag = part.ToUpperInvariant() switch
             {
-                modifiers |= NativeMethods.MOD_CONTROL;
-            }
-            else if (part.Equals("Alt", StringComparison.OrdinalIgnoreCase))
-            {
-                modifiers |= NativeMethods.MOD_ALT;
-            }
-            else if (part.Equals("Shift", StringComparison.OrdinalIgnoreCase))
-            {
-                modifiers |= NativeMethods.MOD_SHIFT;
-            }
-            else if (part.Equals("Win", StringComparison.OrdinalIgnoreCase))
-            {
-                modifiers |= NativeMethods.MOD_WIN;
-            }
-            else if (Enum.TryParse<Key>(part, ignoreCase: true, out var parsedKey))
-            {
-                key = (uint)KeyInterop.VirtualKeyFromKey(parsedKey);
-            }
+                "ALT" => 1, "CTRL" or "CONTROL" => 2, "SHIFT" => 4, "WIN" or "WINDOWS" => 8, _ => 0
+            };
+            if (flag == 0 || (modifiers & flag) != 0) return false;
+            modifiers |= flag;
         }
 
+        var name = parts[^1].ToUpperInvariant();
+        if (name.Length == 1 && char.IsAsciiDigit(name[0])) name = "D" + name;
+        if (modifiers == 0 || !Enum.TryParse<Key>(name, true, out var parsed)
+            || !parsed.ToString().Equals(name, StringComparison.OrdinalIgnoreCase)
+            || parsed is not (>= Key.A and <= Key.Z or >= Key.D0 and <= Key.D9 or >= Key.F1 and <= Key.F11 or Key.Space))
+            return false;
+        if (modifiers == 2 && parsed is Key.C or Key.X or Key.V or Key.A or Key.Z or Key.Y) return false;
+        key = (uint)KeyInterop.VirtualKeyFromKey(parsed);
         return key != 0;
     }
 }

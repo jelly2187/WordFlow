@@ -1,105 +1,46 @@
-using System.Windows;
 using System.Windows.Automation;
-using System.Runtime.InteropServices;
 
 namespace WordFlow.Services;
 
 public sealed class SelectionReaderService
 {
-    public async Task<string> ReadSelectedTextAsync()
-    {
-        var automationText = TryReadAutomationSelection();
-        if (!string.IsNullOrWhiteSpace(automationText))
-        {
-            return automationText.Trim();
-        }
+    private Task<string>? _pending;
 
-        return await CopySelectionViaClipboardAsync();
+    public async Task<string> ReadAsync(nint foreground)
+    {
+        // A stalled accessibility provider must not block the dispatcher or spawn unlimited workers.
+        if (foreground == 0 || _pending is { IsCompleted: false }) return "";
+        _pending = Task.Run(() => ReadSelection(foreground));
+        try
+        {
+            return await _pending.WaitAsync(TimeSpan.FromMilliseconds(650));
+        }
+        catch (TimeoutException) { return ""; }
     }
 
-    private static string TryReadAutomationSelection()
+    private static string ReadSelection(nint foreground)
     {
         try
         {
-            var focused = AutomationElement.FocusedElement;
-            if (focused is null)
-            {
-                return "";
-            }
-
-            if (!focused.TryGetCurrentPattern(TextPattern.Pattern, out var patternObj))
-            {
-                return "";
-            }
-
-            var pattern = (TextPattern)patternObj;
-            var selected = pattern.GetSelection();
-            return string.Join(Environment.NewLine, selected.Select(x => x.GetText(-1))).Trim();
+            if (NativeMethods.GetForegroundWindow() != foreground) return "";
+            return ReadElement(AutomationElement.FocusedElement);
         }
-        catch
-        {
-            return "";
-        }
+        catch (Exception) { return ""; } // Providers can disappear or reject access.
     }
 
-    private static async Task<string> CopySelectionViaClipboardAsync()
+    internal static string ReadElement(AutomationElement? element)
     {
-        string? original = null;
-        try
+        for (var depth = 0; element != null && depth < 5; depth++)
         {
-            if (System.Windows.Clipboard.ContainsText())
+            if (element.Current.IsPassword) return "";
+            if (element.TryGetCurrentPattern(TextPattern.Pattern, out var raw))
             {
-                original = System.Windows.Clipboard.GetText();
+                var ranges = ((TextPattern)raw).GetSelection();
+                var text = string.Join(Environment.NewLine, ranges.Select(r => r.GetText(-1)));
+                if (!string.IsNullOrWhiteSpace(text)) return text;
             }
-
-            System.Windows.Clipboard.Clear();
-            SendCopyGesture();
-            await Task.Delay(120);
-            return System.Windows.Clipboard.ContainsText() ? System.Windows.Clipboard.GetText().Trim() : "";
+            element = TreeWalker.ControlViewWalker.GetParent(element);
         }
-        catch
-        {
-            return "";
-        }
-        finally
-        {
-            if (original is not null)
-            {
-                try
-                {
-                    System.Windows.Clipboard.SetText(original);
-                }
-                catch
-                {
-                    // Leave the captured clipboard value if restoring fails.
-                }
-            }
-        }
-    }
-
-    private static void SendCopyGesture()
-    {
-        const ushort vkControl = 0x11;
-        const ushort vkC = 0x43;
-        const uint inputKeyboard = 1;
-        const uint keyUp = 0x0002;
-
-        var inputs = new[]
-        {
-            Key(vkControl, 0),
-            Key(vkC, 0),
-            Key(vkC, keyUp),
-            Key(vkControl, keyUp)
-        };
-        NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<NativeMethods.Input>());
-
-        static NativeMethods.Input Key(ushort vk, uint flags) => new()
-        {
-            Type = inputKeyboard,
-            U = new NativeMethods.InputUnion
-            {
-                Ki = new NativeMethods.KeyboardInput { Vk = vk, Flags = flags }
-            }
-        };
+        return "";
     }
 }

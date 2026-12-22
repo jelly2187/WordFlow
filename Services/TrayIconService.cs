@@ -1,82 +1,56 @@
 using System.Drawing;
-using System.IO;
 using Forms = System.Windows.Forms;
 
 namespace WordFlow.Services;
 
-public sealed class TrayIconService : IDisposable
+public sealed class TrayIconService(AppServices services) : IDisposable
 {
-    private readonly SettingsService _settingsService;
-    private readonly Action _showSettings;
-    private readonly Action _showHistory;
-    private readonly Action _exit;
-    private Forms.NotifyIcon? _notifyIcon;
-    private Forms.ToolStripMenuItem? _pauseItem;
-
-    public TrayIconService(SettingsService settingsService, Action showSettings, Action showHistory, Action exit)
-    {
-        _settingsService = settingsService;
-        _showSettings = showSettings;
-        _showHistory = showHistory;
-        _exit = exit;
-    }
+    private Forms.NotifyIcon? _icon;
+    private Forms.ToolStripMenuItem? _pause;
 
     public void Start()
     {
-        _pauseItem = new Forms.ToolStripMenuItem(GetPauseText(), null, (_, _) => TogglePause());
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add(new Forms.ToolStripMenuItem("设置", null, (_, _) => System.Windows.Application.Current.Dispatcher.Invoke(_showSettings)));
-        menu.Items.Add(_pauseItem);
-        menu.Items.Add(new Forms.ToolStripMenuItem("历史记录", null, (_, _) => System.Windows.Application.Current.Dispatcher.Invoke(_showHistory)));
+        menu.Items.Add("打开 WordFlow", null, (_, _) => services.OpenPanel());
+        menu.Items.Add("历史记录", null, (_, _) => services.ShowHistory());
+        menu.Items.Add("设置", null, (_, _) => services.ShowSettings());
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add(new Forms.ToolStripMenuItem("退出", null, (_, _) => System.Windows.Application.Current.Dispatcher.Invoke(_exit)));
+        _pause = new Forms.ToolStripMenuItem("", null, (_, _) => TogglePause());
+        menu.Items.Add(_pause);
+        menu.Items.Add("退出", null, (_, _) => services.Exit());
 
-        _notifyIcon = new Forms.NotifyIcon
-        {
-            Text = "WordFlow",
-            Icon = LoadIcon(),
-            ContextMenuStrip = menu,
-            Visible = true
-        };
-        _notifyIcon.DoubleClick += (_, _) => System.Windows.Application.Current.Dispatcher.Invoke(_showSettings);
+        using var stream = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/WordFlow;component/Assets/WordFlowIcon.ico")).Stream;
+        using var icon = new Icon(stream, Forms.SystemInformation.SmallIconSize);
+        _icon = new Forms.NotifyIcon { Icon = (Icon)icon.Clone(), ContextMenuStrip = menu, Visible = true };
+        _icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) services.OpenPanel(); };
+        Refresh();
     }
 
-    public void ShowTip(string title, string message)
-    {
-        _notifyIcon?.ShowBalloonTip(2500, title, message, Forms.ToolTipIcon.Info);
-    }
+    public void ShowTip(string message) =>
+        _icon?.ShowBalloonTip(3000, "WordFlow", message, Forms.ToolTipIcon.Info);
 
-    public void RefreshPauseText()
+    public void Refresh()
     {
-        if (_pauseItem is not null)
-        {
-            _pauseItem.Text = GetPauseText();
-        }
-    }
-
-    public void Dispose()
-    {
-        if (_notifyIcon is not null)
-        {
-            _notifyIcon.Visible = false;
-            _notifyIcon.Dispose();
-            _notifyIcon = null;
-        }
+        if (_pause == null || _icon == null) return;
+        var settings = services.Settings.Current;
+        _pause.Text = settings.IsPaused ? "恢复快捷键" : "暂停快捷键";
+        _icon.Text = settings.IsPaused ? "WordFlow · 已暂停" : $"WordFlow · {settings.Hotkey}";
     }
 
     private void TogglePause()
     {
-        _settingsService.Current.IsPaused = !_settingsService.Current.IsPaused;
-        _settingsService.Save(_settingsService.Current);
-        RefreshPauseText();
-        ShowTip("WordFlow", _settingsService.Current.IsPaused ? "已暂停文本触发。" : "已恢复文本触发。");
+        var current = services.Settings.Current;
+        try { services.Apply(current with { IsPaused = !current.IsPaused }, updateStartup: false); }
+        catch (Exception ex) { ShowTip(ex.Message); }
     }
 
-    private static Icon LoadIcon()
+    public void Dispose()
     {
-        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "WordFlowIcon.ico");
-        return File.Exists(iconPath) ? new Icon(iconPath) : SystemIcons.Application;
+        if (_icon == null) return;
+        _icon.Visible = false;
+        _icon.ContextMenuStrip?.Dispose();
+        _icon.Icon?.Dispose();
+        _icon.Dispose();
+        _icon = null;
     }
-
-    private string GetPauseText() => _settingsService.Current.IsPaused ? "恢复" : "暂停";
 }

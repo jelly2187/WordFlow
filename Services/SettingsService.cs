@@ -6,13 +6,10 @@ namespace WordFlow.Services;
 
 public sealed class SettingsService
 {
-    private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
-
-    public SettingsService()
+    public SettingsService(string? directory = null)
     {
-        AppDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "WordFlow");
+        AppDirectory = directory ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WordFlow");
         SettingsPath = Path.Combine(AppDirectory, "settings.json");
     }
 
@@ -20,33 +17,40 @@ public sealed class SettingsService
     public string SettingsPath { get; }
     public AppSettings Current { get; private set; } = new();
 
-    public AppSettings Load()
+    public void Load()
     {
-        Directory.CreateDirectory(AppDirectory);
-        if (!File.Exists(SettingsPath))
+        if (!File.Exists(SettingsPath)) return;
+        var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath))
+            ?? throw new InvalidDataException("设置文件为空。");
+        settings.KeysByEndpoint ??= new();
+        if (AiClientService.TryEndpoint(settings.BaseUrl, out var endpoint)
+            && !string.IsNullOrEmpty(settings.ApiKeyProtected))
         {
-            Current = new AppSettings();
-            Save(Current);
-            return Current;
+            settings.KeysByEndpoint.TryAdd(endpoint, settings.ApiKeyProtected);
+            settings.ApiKeyProtected = "";
         }
-
-        try
-        {
-            var json = File.ReadAllText(SettingsPath);
-            Current = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
-        }
-        catch
-        {
-            Current = new AppSettings();
-        }
-
-        return Current;
+        if (!HotkeyService.TryParse(settings.Hotkey, out _, out _)) settings.Hotkey = "Ctrl+Alt+W";
+        settings.WindowOpacity = Math.Clamp(settings.WindowOpacity, 0.55, 1);
+        settings.HistoryLimit = Math.Clamp(settings.HistoryLimit, 1, 200);
+        Current = settings;
     }
 
     public void Save(AppSettings settings)
     {
-        Directory.CreateDirectory(AppDirectory);
+        WriteJson(SettingsPath, settings);
         Current = settings;
-        File.WriteAllText(SettingsPath, JsonSerializer.Serialize(settings, _jsonOptions));
+    }
+
+    internal static void WriteJson<T>(string path, T value)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var stream = File.Create(temp))
+                JsonSerializer.Serialize(stream, value, new JsonSerializerOptions { WriteIndented = true });
+            File.Move(temp, path, true);
+        }
+        finally { File.Delete(temp); }
     }
 }

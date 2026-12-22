@@ -1,3 +1,6 @@
+using System.Net.Http;
+using System.Windows;
+using WordFlow.Models;
 using WordFlow.ViewModels;
 using WordFlow.Views;
 
@@ -5,106 +8,129 @@ namespace WordFlow.Services;
 
 public sealed class AppServices : IDisposable
 {
-    private MainWindow? _mainWindow;
-    private MainViewModel? _mainViewModel;
+    private MainWindow? _window;
+    private MainViewModel? _panel;
+    private Window? _dialog;
+    private bool _reading;
+    private bool _disposed;
+    private bool _historyError;
+    private int _generation;
 
-    private AppServices()
+    private AppServices(string? directory, HttpMessageHandler? handler)
     {
-        Settings = new SettingsService();
-        Secrets = new ProtectedSecretService();
+        Settings = new SettingsService(directory);
         Settings.Load();
-        Startup = new StartupService();
         History = new HistoryService(Settings);
-        History.Load();
-        AiClient = new AiClientService(Settings, Secrets);
-        SelectionReader = new SelectionReaderService();
-        ClipboardTrigger = new ClipboardTriggerService(Settings, ShowCapturedText);
-        Hotkeys = new HotkeyService(Settings, SelectionReader, ShowCapturedText);
-        Tray = new TrayIconService(Settings, ShowSettings, ShowHistory, Exit);
+        try { History.Load(); }
+        catch { _historyError = true; }
+        AiClient = new AiClientService(Secrets, handler);
+        Hotkeys = new HotkeyService(Capture);
+        Tray = new TrayIconService(this);
     }
 
     public SettingsService Settings { get; }
-    public ProtectedSecretService Secrets { get; }
-    public StartupService Startup { get; }
+    public ProtectedSecretService Secrets { get; } = new();
+    public StartupService Startup { get; } = new();
     public HistoryService History { get; }
     public AiClientService AiClient { get; }
-    public SelectionReaderService SelectionReader { get; }
-    public ClipboardTriggerService ClipboardTrigger { get; }
-    public HotkeyService Hotkeys { get; }
-    public TrayIconService Tray { get; }
+    private SelectionReaderService SelectionReader { get; } = new();
+    private HotkeyService Hotkeys { get; }
+    private TrayIconService Tray { get; }
 
-    public static AppServices Create() => new();
+    public static AppServices Create(string? directory = null, HttpMessageHandler? handler = null) => new(directory, handler);
 
     public void SetMainWindow(MainWindow window, MainViewModel viewModel)
     {
-        _mainWindow = window;
-        _mainViewModel = viewModel;
+        _window = window;
+        _panel = viewModel;
         System.Windows.Application.Current.MainWindow = window;
         window.PrepareHiddenHost();
-        Hotkeys.Register(window);
+        Hotkeys.Attach(window);
     }
 
     public void Start()
     {
         Tray.Start();
-        ClipboardTrigger.Start();
-        Tray.ShowTip("WordFlow", "已常驻托盘。双击 Ctrl+C 可处理选中文本。");
+        var settings = Settings.Current;
+        var message = settings.IsPaused ? "快捷键已暂停。" :
+            Hotkeys.TrySet(settings.Hotkey) ? $"选中文字后按 {settings.Hotkey}。" :
+            $"{settings.Hotkey} 不可用，请从托盘设置其他快捷键。";
+        Tray.ShowTip(_historyError ? "历史文件读取失败，已停止写入历史。" : message);
     }
 
-    public void RefreshHotkey()
+    private async void Capture()
     {
-        if (_mainWindow is not null)
+        if (_disposed || _reading || Settings.Current.IsPaused || _window == null || _panel == null) return;
+        if (_dialog != null) { _dialog.Activate(); return; }
+        if (_window.IsActive && _window.IsOpen) return;
+
+        var generation = ++_generation;
+        var foreground = NativeMethods.GetForegroundWindow();
+        _reading = true;
+        string text;
+        try { text = await SelectionReader.ReadAsync(foreground); }
+        finally { _reading = false; }
+        if (_disposed || generation != _generation || NativeMethods.GetForegroundWindow() != foreground) return;
+        _panel.LoadText(text);
+        _window.ShowNearRightEdge();
+    }
+
+    public void OpenPanel()
+    {
+        if (_dialog != null) { _dialog.Activate(); return; }
+        _generation++;
+        _window?.ShowNearRightEdge();
+    }
+
+    public void CancelCapture() => _generation++;
+
+    public void Apply(AppSettings next, bool updateStartup = true)
+    {
+        var old = Settings.Current;
+        var originalStartup = updateStartup ? Startup.ReadCommand() : null;
+        var targetStartup = next.StartWithWindows ? StartupService.LaunchCommand : null;
+        if (!Hotkeys.TrySet(next.IsPaused ? null : next.Hotkey))
+            throw new InvalidOperationException("此快捷键不可用，请更换组合。");
+        var startupChanged = updateStartup && targetStartup != originalStartup;
+        try
         {
-            Hotkeys.Refresh(_mainWindow);
+            if (startupChanged) Startup.SetCommand(targetStartup);
+            Settings.Save(next);
         }
-    }
-
-    public void ShowCapturedText(string text)
-    {
-        if (_mainWindow is null || _mainViewModel is null || string.IsNullOrWhiteSpace(text))
+        catch
         {
-            return;
+            Hotkeys.TrySet(old.IsPaused ? null : old.Hotkey);
+            if (startupChanged) Startup.SetCommand(originalStartup);
+            throw;
         }
-
-        System.Windows.Application.Current.Dispatcher.Invoke(() =>
-        {
-            _mainViewModel.SourceText = text.Trim();
-            _mainViewModel.ResultText = "";
-            _mainViewModel.StatusText = "选择操作后开始处理。";
-            _mainWindow.ShowNearRightEdge();
-        });
+        _generation++;
+        Tray.Refresh();
+        _panel?.RefreshSettings();
+        _window?.RefreshOpacity();
     }
 
-    public void ShowSettings()
+    public void ShowSettings() => ShowDialog(() => new SettingsWindow { DataContext = new SettingsViewModel(this) });
+    public void ShowHistory() => ShowDialog(() => new HistoryWindow { DataContext = new HistoryViewModel(History) });
+
+    private void ShowDialog(Func<Window> create)
     {
-        var window = new SettingsWindow
-        {
-            Owner = _mainWindow,
-            DataContext = new SettingsViewModel(this)
-        };
-        window.ShowDialog();
+        if (_dialog != null) { _dialog.Activate(); return; }
+        _generation++;
+        _dialog = create();
+        _dialog.Owner = _window;
+        try { _dialog.ShowDialog(); }
+        finally { _dialog = null; }
     }
 
-    public void ShowHistory()
-    {
-        var window = new HistoryWindow
-        {
-            Owner = _mainWindow,
-            DataContext = new HistoryViewModel(History)
-        };
-        window.ShowDialog();
-    }
-
-    public void Exit()
-    {
-        Dispose();
-        System.Windows.Application.Current.Shutdown();
-    }
+    public void Exit() => System.Windows.Application.Current.Shutdown();
 
     public void Dispose()
     {
-        ClipboardTrigger.Dispose();
+        if (_disposed) return;
+        _disposed = true;
+        _panel?.Cancel();
         Hotkeys.Dispose();
         Tray.Dispose();
+        AiClient.Dispose();
     }
 }
